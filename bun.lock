@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "nitrotemplate",
+      "name": "nitro-template",
       "dependencies": {
         "app-purchases": "workspace:*",
         "nitro-ui-cli": "0.2.1",
