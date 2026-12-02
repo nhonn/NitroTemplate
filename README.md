@@ -36,6 +36,7 @@ bun run ios       # build and run on iOS
 bun run android   # build and run on Android
 bun check         # type check
 bun fmt           # format (config in bunfig.toml); bun fmt --check in CI
+bun run clean     # delete git-ignored files (node_modules, .nitro, builds); --dry-run, --all also drops .env
 ```
 
 `bun install` points `core.hooksPath` at `.githooks/`. The `pre-commit` hook runs `bun fmt --staged` (formats and re-stages staged files) and `bun check`; a type error blocks the commit. Bypass once with `git commit --no-verify`.
