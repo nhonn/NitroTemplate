@@ -27,6 +27,7 @@
     },
   },
   "patchedDependencies": {
+    "nitro-core@1.0.0-alpha.nightly.137.gd4793c40b8b8": "patches/nitro-core@1.0.0-alpha.nightly.137.gd4793c40b8b8.patch",
     "nitro-ui-bundler@0.2.1": "patches/nitro-ui-bundler@0.2.1.patch",
   },
   "packages": {
