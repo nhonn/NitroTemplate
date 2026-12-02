@@ -18,6 +18,240 @@ index 4c7090596b7ac9e6f7d56b2109be65dc8a524ad1..11501b1d4c85a39927804ac19d336df4
          __DEV__: mode === 'development' ? 'true' : 'false',
          'process.env.NODE_ENV': JSON.stringify(mode),
        },
+diff --git a/src/bundle.ts b/src/bundle.ts
+index 1851caa8e9948e7a490bc742cfb5b51fbd2a4e7b..1e1be1bc2140a231ab240a4cadde56956f888886 100644
+--- a/src/bundle.ts
++++ b/src/bundle.ts
+@@ -2,6 +2,7 @@ import { resolve } from 'node:path'
+ import { build } from 'rolldown'
+ import type { BundlePlatform } from './inlinePlatform'
+ import { buildOptions } from './buildOptions'
++import { absoluteSourcePath } from './composeSourceMaps'
+ 
+ export type BundleMode = 'development' | 'production'
+ 
+@@ -17,6 +18,8 @@ export interface BundleOptions {
+   platform?: BundlePlatform
+   /** Runs the React Compiler on the app's own code. Defaults to true. */
+   reactCompiler?: boolean
++  /** Writes a source map next to the output, without a `sourceMappingURL` comment. Defaults to false. */
++  sourcemap?: boolean
+ }
+ 
+ // The dev server sends this before the app bundle.
+@@ -33,6 +36,8 @@ export function bundle(entry: string, file?: string, options: BundleOptions = {}
+       file,
+       format: 'iife',
+       name: 'NitroExample',
++      sourcemap: options.sourcemap ? 'hidden' : false,
++      sourcemapPathTransform: absoluteSourcePath,
+     },
+   })
+ }
+diff --git a/src/composeSourceMaps.ts b/src/composeSourceMaps.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..ca3086539251db972e599378003843a9771f39ee
+--- /dev/null
++++ b/src/composeSourceMaps.ts
+@@ -0,0 +1,198 @@
++import { mkdir, writeFile } from 'node:fs/promises'
++import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
++
++/** The fields of a version 3 source map that composition reads. */
++export interface RawSourceMap {
++  mappings: string
++  sources: (string | null)[]
++  sourcesContent?: (string | null)[] | null
++  names: string[]
++}
++
++/** A part of a generated file, starting at a zero-based line, with its own source map. */
++export interface SourceMapSection {
++  line: number
++  map: RawSourceMap
++}
++
++/** hermesc's `-output-source-map`: generated columns are bytecode offsets into main.hbc. */
++interface HermesSourceMap extends RawSourceMap {
++  x_hermes_function_offsets?: unknown
++}
++
++/** Rolldown's `sourcemapPathTransform`: absolute source paths, independent of where the map would be written. */
++export function absoluteSourcePath(source: string, sourcemapPath: string): string {
++  return resolve(dirname(sourcemapPath), source)
++}
++
++// [generatedColumn] or [generatedColumn, source, originalLine, originalColumn, name?], all absolute.
++type Segment = number[]
++
++const base64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
++const base64Values = new Map([...base64].map((character, index) => [character, index]))
++
++function decode(mappings: string): Segment[][] {
++  const lines: Segment[][] = []
++  // Every field except the generated column is relative to the previous segment in the whole map.
++  const state = [0, 0, 0, 0, 0]
++  for (const line of mappings.split(';')) {
++    const segments: Segment[] = []
++    state[0] = 0
++    for (const encoded of line.split(',')) {
++      if (encoded === '') continue
++      const segment: Segment = []
++      let index = 0
++      while (index < encoded.length) {
++        let value = 0
++        let shift = 0
++        let digit: number
++        do {
++          digit = base64Values.get(encoded[index++]!)!
++          value += (digit & 31) * 2 ** shift
++          shift += 5
++        } while (digit >= 32)
++        const field = segment.length
++        state[field]! += value % 2 === 0 ? value / 2 : -(value - 1) / 2
++        segment.push(state[field]!)
++      }
++      segments.push(segment)
++    }
++    lines.push(segments)
++  }
++  return lines
++}
++
++function encodeValue(value: number): string {
++  let rest = value < 0 ? -value * 2 + 1 : value * 2
++  let encoded = ''
++  do {
++    const digit = rest & 31
++    rest = Math.floor(rest / 32)
++    encoded += base64[rest > 0 ? digit | 32 : digit]
++  } while (rest > 0)
++  return encoded
++}
++
++function encode(lines: Segment[][]): string {
++  const state = [0, 0, 0, 0, 0]
++  return lines
++    .map((segments) => {
++      state[0] = 0
++      return segments
++        .map((segment) =>
++          segment
++            .map((value, field) => {
++              const delta = value - state[field]!
++              state[field] = value
++              return encodeValue(delta)
++            })
++            .join(''),
++        )
++        .join(',')
++    })
++    .join(';')
++}
++
++/** The last segment of the line that starts at or before the column, if it maps to a source. */
++function lookup(lines: Segment[][], line: number, column: number): Segment | undefined {
++  const segments = lines[line]
++  if (segments === undefined) return undefined
++  let low = 0
++  let high = segments.length - 1
++  let found: Segment | undefined
++  while (low <= high) {
++    const middle = (low + high) >> 1
++    const segment = segments[middle]!
++    if (segment[0]! <= column) {
++      found = segment
++      low = middle + 1
++    } else {
++      high = middle - 1
++    }
++  }
++  return found !== undefined && found.length >= 4 ? found : undefined
++}
++
++/**
++ * Maps main.hbc bytecode offsets to the app's original sources, through main.js and the bundler's chunk maps.
++ * Source paths become relative to the project root.
++ */
++export function composeHermesSourceMap(hermes: HermesSourceMap, sections: SourceMapSection[], root: string) {
++  const ordered = sections.toSorted((a, b) => a.line - b.line)
++  const decoded = ordered.map((section) => decode(section.map.mappings))
++  const sources: string[] = []
++  const sourcesContent: (string | null)[] = []
++  const names: string[] = []
++  const sourceIndices = new Map<string, number>()
++  const nameIndices = new Map<string, number>()
++
++  function sourceIndex(section: number, source: number): number | undefined {
++    const map = ordered[section]!.map
++    const original = map.sources[source]
++    if (original == null) return undefined
++    const path = isAbsolute(original) ? relative(root, original) : original
++    let index = sourceIndices.get(path)
++    if (index === undefined) {
++      index = sources.push(path) - 1
++      sourcesContent.push(map.sourcesContent?.[source] ?? null)
++      sourceIndices.set(path, index)
++    }
++    return index
++  }
++
++  function nameIndex(name: string): number {
++    let index = nameIndices.get(name)
++    if (index === undefined) {
++      index = names.push(name) - 1
++      nameIndices.set(name, index)
++    }
++    return index
++  }
++
++  const lines = decode(hermes.mappings).map((segments) => {
++    const composed: Segment[] = []
++    for (const [column, , line, originalColumn] of segments) {
++      if (line === undefined || originalColumn === undefined) continue
++      let section = -1
++      while (section + 1 < ordered.length && ordered[section + 1]!.line <= line) section++
++      if (section === -1) continue
++      const original = lookup(decoded[section]!, line - ordered[section]!.line, originalColumn)
++      if (original === undefined) continue
++      const [, source, sourceLine, sourceColumn, name] = original
++      const index = sourceIndex(section, source!)
++      if (index === undefined) continue
++      const segment = [column!, index, sourceLine!, sourceColumn!]
++      if (name !== undefined) segment.push(nameIndex(ordered[section]!.map.names[name]!))
++      composed.push(segment)
++    }
++    return composed
++  })
++
++  return {
++    version: 3,
++    sources,
++    sourcesContent,
++    names,
++    mappings: encode(lines),
++    x_hermes_function_offsets: hermes.x_hermes_function_offsets,
++  }
++}
++
++/**
++ * Writes the app's JavaScript and its source map, mapping main.hbc bytecode offsets to original sources,
++ * to `.nitro/sourcemaps/<platform>/` for crash reporting uploads. They never ship inside the app.
++ */
++export async function writeReleaseSourceMap(
++  root: string,
++  platform: string,
++  source: string,
++  hermesMap: string,
++  sections: SourceMapSection[],
++) {
++  const directory = join(root, '.nitro', 'sourcemaps', platform)
++  await mkdir(directory, { recursive: true })
++  const hermes: HermesSourceMap = JSON.parse(hermesMap)
++  const composed = composeHermesSourceMap(hermes, sections, root)
++  await writeFile(join(directory, 'main.js'), source)
++  await writeFile(join(directory, 'main.js.map'), JSON.stringify(composed))
++}
 diff --git a/src/dev.ts b/src/dev.ts
 index 7628312c03e7dc44cde53bda8f23678b2960ab02..e87df137e838ea534d7ad8ef5f1988baa5b2db93 100644
 --- a/src/dev.ts
@@ -41,16 +275,17 @@ index 7628312c03e7dc44cde53bda8f23678b2960ab02..e87df137e838ea534d7ad8ef5f1988ba
        devMode: {
 diff --git a/src/publicEnv.ts b/src/publicEnv.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..e961c7f26dcf45a9f0fea9318b3898e16aa7eed3
+index 0000000000000000000000000000000000000000..faf12dd223f048eb32b1aebe9bbce3c9fe270135
 --- /dev/null
 +++ b/src/publicEnv.ts
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,45 @@
 +import { existsSync, readFileSync } from 'node:fs'
 +import { dirname, join } from 'node:path'
 +
 +const prefix = 'NITRO_PUBLIC_'
 +
-+function findProjectRoot(entry: string): string | undefined {
++/** The nearest directory above the entry with an app.json. */
++export function findProjectRoot(entry: string): string | undefined {
 +  let directory = dirname(entry)
 +  while (true) {
 +    if (existsSync(join(directory, 'app.json'))) return directory
@@ -88,4 +323,113 @@ index 0000000000000000000000000000000000000000..e961c7f26dcf45a9f0fea9318b3898e1
 +    if (key.startsWith(prefix) && value !== undefined) defines[`process.env.${key}`] = JSON.stringify(value)
 +  }
 +  return defines
++}
+diff --git a/src/release.ts b/src/release.ts
+index 84977aa59d785ffe8e078da681419a5e4f279d1a..be8ddba36e62085859465cf5182a38504c638003 100644
+--- a/src/release.ts
++++ b/src/release.ts
+@@ -3,7 +3,9 @@ import { appendFile, copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile }
+ import { basename, dirname, join } from 'node:path'
+ import { spawn } from 'bun'
+ import { bundle, type BundleOptions } from './bundle'
++import { writeReleaseSourceMap, type SourceMapSection } from './composeSourceMaps'
+ import type { BundlePlatform } from './inlinePlatform'
++import { findProjectRoot } from './publicEnv'
+ import { splitStaticFramework } from './staticFramework'
+ 
+ const compilerFlags = ['-O', '-g0', '-Xes6-block-scoping', '-Xasync-generators']
+@@ -39,13 +41,17 @@ async function buildRelease(entry: string, file: string, options: BundleOptions,
+     const source = join(directory, 'main.js')
+     const bytecode = join(directory, 'main.hbc')
+     const unit = join(directory, 'framework.c')
++    let sourceMaps: SourceMapSection[]
+     if (frameworkSource === undefined) {
+-      await bundle(entry, source, options)
++      const result = await bundle(entry, source, { ...options, sourcemap: true })
++      const map = result.output[0].map
++      sourceMaps = map === null ? [] : [{ line: 0, map }]
+     } else {
+       const split = await splitStaticFramework(entry, options)
+       const framework = join(directory, 'framework.js')
+       await writeFile(framework, split.framework)
+       await writeFile(source, split.app)
++      sourceMaps = split.appSourceMaps
+       await compile(shermesPath, ['-w', '-emit-c', '-exported-unit=nitro_framework', '-o', 'framework.c', 'framework.js'], directory)
+       if (options.platform === 'ios') {
+         await appendFile(unit, `
+@@ -58,7 +64,12 @@ __attribute__((constructor)) static void registerNitroUIFramework(void) {
+       }
+     }
+ 
+-    await compile(hermescPath, ['-emit-binary', '-out', 'main.hbc', 'main.js'], directory)
++    await compile(hermescPath, ['-emit-binary', '-output-source-map', '-out', 'main.hbc', 'main.js'], directory)
++    const root = findProjectRoot(entry)
++    if (root !== undefined) {
++      const [code, hermesMap] = await Promise.all([readFile(source, 'utf8'), readFile(`${bytecode}.map`, 'utf8')])
++      await writeReleaseSourceMap(root, options.platform ?? 'default', code, hermesMap, sourceMaps)
++    }
+     if (frameworkSource !== undefined) await publishFrameworkSource(unit, frameworkSource)
+     await rename(bytecode, file)
+   } finally {
+diff --git a/src/staticFramework.ts b/src/staticFramework.ts
+index b668b557a3d7c0e60a11b4eca2d589cb653caf6f..3951929f7cf5974d32db4ff8dcd6679eb72aa9d9 100644
+--- a/src/staticFramework.ts
++++ b/src/staticFramework.ts
+@@ -4,6 +4,7 @@ import { URL } from 'node:url'
+ import { build, type OutputChunk, type Plugin } from 'rolldown'
+ import { buildOptions } from './buildOptions'
+ import type { BundleOptions } from './bundle'
++import { absoluteSourcePath, type SourceMapSection } from './composeSourceMaps'
+ 
+ const frameworkPackages = /^(?:react|nitro-ui-(?:core|navigation|renderer|runtime))(?:\/|$)/
+ 
+@@ -60,6 +61,8 @@ export async function splitStaticFramework(entry: string, options: BundleOptions
+     write: false,
+     output: {
+       format: 'cjs',
++      sourcemap: 'hidden',
++      sourcemapPathTransform: absoluteSourcePath,
+       entryFileNames: 'app.js',
+       chunkFileNames: '[name]-[hash].js',
+       strictExecutionOrder: true,
+@@ -81,7 +84,6 @@ export async function splitStaticFramework(entry: string, options: BundleOptions
+   const allChunks = Array.from(chunks.values())
+   const app = allChunks.filter((chunk) => !native.has(chunk))
+   const frameworkFactories = chunkFactories([...native])
+-  const appFactories = chunkFactories(app)
+   const loaderURL = new URL('./runtime/staticFramework.js', import.meta.url)
+   const loader = await readFile(loaderURL, 'utf8')
+   const frameworkCode = `${loader}
+@@ -98,12 +100,28 @@ function start(factories, entry) {
+   const hasExports = entryChunk.exports.length > 0
+   const assignExports = hasExports ? 'var NitroExample = ' : ''
+   const returnExports = hasExports ? 'return ' : ''
+-  return {
+-    framework: `(function () {\n${frameworkCode}\nglobalThis.__nitroUIFramework = { id: ${id}, start: start }\n})()\n`,
+-    app: `${assignExports}(function () {
++  const appPrefix = `${assignExports}(function () {
+   const framework = globalThis.__nitroUIFramework
+   if (framework?.id !== ${id}) throw new Error('Rebuild the app and its bytecode with the same native framework.')
+-  ${returnExports}framework.start({${appFactories}}, ${entryId})
++  ${returnExports}framework.start({`
++  // Each chunk's code starts a line of its own in the app source, so its source map only shifts down.
++  const appSourceMaps: SourceMapSection[] = []
++  let line = lineCount(appPrefix)
++  for (const [index, chunk] of app.entries()) {
++    line += lineCount(`${index === 0 ? '' : ',\n'}${JSON.stringify(`./${chunk.fileName}`)}: function(require, module, exports) {\n`)
++    if (chunk.map !== null) appSourceMaps.push({ line, map: chunk.map })
++    line += lineCount(`${chunk.code}\n}`)
++  }
++  return {
++    framework: `(function () {\n${frameworkCode}\nglobalThis.__nitroUIFramework = { id: ${id}, start: start }\n})()\n`,
++    app: `${appPrefix}${chunkFactories(app)}}, ${entryId})
+ })()\n`,
++    appSourceMaps,
+   }
+ }
++
++function lineCount(text: string): number {
++  let count = 0
++  for (let index = text.indexOf('\n'); index !== -1; index = text.indexOf('\n', index + 1)) count++
++  return count
 +}
