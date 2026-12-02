@@ -1,0 +1,38 @@
+import { Text as NativeText, type FontWeight, type TextProps as NativeTextProps } from 'nitro-ui-renderer'
+import type { ColorRole } from '../theme'
+import { useTheme } from '../ThemeProvider'
+import type { TypeVariant } from '../tokens'
+
+export type TextTone = 'primary' | 'secondary' | 'tertiary' | 'accent' | 'danger' | 'success' | 'onAccent'
+
+const toneRole: Record<TextTone, ColorRole> = {
+  primary: 'textPrimary',
+  secondary: 'textSecondary',
+  tertiary: 'textTertiary',
+  accent: 'accent',
+  danger: 'danger',
+  success: 'success',
+  onAccent: 'onAccent',
+}
+
+export type TextProps = Omit<NativeTextProps, 'color' | 'fontSize' | 'fontWeight' | 'lineHeight'> & {
+  variant?: TypeVariant
+  tone?: TextTone
+  weight?: FontWeight
+  /** Raw color for a value outside the theme. */
+  color?: NativeTextProps['color']
+}
+
+export function Text({ variant = 'body', tone = 'primary', weight, color, ...rest }: TextProps) {
+  const { theme, typography } = useTheme()
+  const type = typography[variant]
+  return (
+    <NativeText
+      fontSize={type.fontSize}
+      lineHeight={type.lineHeight}
+      fontWeight={weight ?? type.fontWeight}
+      color={color ?? theme.colors[toneRole[tone]]}
+      {...rest}
+    />
+  )
+}
