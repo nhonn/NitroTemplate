@@ -1,7 +1,4 @@
 {
   "name": "NitroTemplate",
-  "modules": [
-    "Modules/*",
-    "node_modules/nitro-ui-glass"
-  ]
+  "modules": ["Modules/*", "node_modules/nitro-ui-glass"]
 }
