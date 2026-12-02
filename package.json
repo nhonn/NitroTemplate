@@ -24,7 +24,8 @@
     "nitro-ui-glass": "0.2.1",
     "nitro-ui-cli": "0.2.1",
     "react": "19.3.0",
-    "app-purchases": "workspace:*"
+    "app-purchases": "workspace:*",
+    "app-errorreporting": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "19.3.0",

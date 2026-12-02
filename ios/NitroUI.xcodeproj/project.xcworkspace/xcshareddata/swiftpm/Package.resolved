@@ -2,6 +2,15 @@
   "originHash" : "e195f54e2579e47c667fa790caf1ade777f0d9390ccfcc23784dcd007f50a902",
   "pins" : [
     {
+      "identity" : "bugsnag-cocoa",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/bugsnag/bugsnag-cocoa.git",
+      "state" : {
+        "revision" : "a5c7a907db0f81f29b83d103fa69db797063ba29",
+        "version" : "7.1.0"
+      }
+    },
+    {
       "identity" : "purchases-ios-spm",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/RevenueCat/purchases-ios-spm.git",

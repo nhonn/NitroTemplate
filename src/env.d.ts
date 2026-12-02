@@ -3,5 +3,6 @@ declare const process: {
   env: {
     readonly NITRO_PUBLIC_REVENUECAT_IOS_API_KEY?: string
     readonly NITRO_PUBLIC_REVENUECAT_ANDROID_API_KEY?: string
+    readonly NITRO_PUBLIC_BUGSNAG_API_KEY?: string
   }
 }

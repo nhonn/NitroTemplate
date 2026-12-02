@@ -1,3 +1,4 @@
+import { useRef, type ComponentRef } from 'react'
 import { Linking, Platform } from 'nitro-ui-core'
 import { createBottomTabNavigator, NavigationContainer } from 'nitro-ui-navigation'
 import { Image } from 'nitro-ui-renderer'
@@ -5,6 +6,7 @@ import exploreIcon from './assets/icons/explore.svg'
 import homeIcon from './assets/icons/home.svg'
 import proIcon from './assets/icons/pro.svg'
 import logo from './assets/logo.svg'
+import { trackScreen } from './errorReporting'
 import { ProScreen } from './ProScreen'
 import { Button, Text, ThemeProvider, VStack } from './ui'
 
@@ -35,9 +37,11 @@ function ExploreScreen() {
 }
 
 export function App() {
+  const navigation = useRef<ComponentRef<typeof NavigationContainer>>(null)
+  const onRouteChange = () => trackScreen(navigation.current?.getCurrentRoute()?.name)
   return (
     <ThemeProvider>
-      <NavigationContainer>
+      <NavigationContainer ref={navigation} onReady={onRouteChange} onStateChange={onRouteChange}>
         <Tab.Navigator>
           <Tab.Screen
             name="Home"

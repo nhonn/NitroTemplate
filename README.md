@@ -64,3 +64,13 @@ const remove = Purchases.addCustomerInfoListener((info) => {})
 ### Environment variables
 
 The bundler inlines `process.env.NITRO_PUBLIC_*` from `.env` and `.env.local` (both git-ignored) into the JavaScript bundle; variables already set in the build environment (e.g. CI) take precedence. Only the `NITRO_PUBLIC_` prefix is inlined, because every value ships in the app. Declare new variables in `src/env.d.ts`, and restart `bun run start` after editing `.env`. This comes from a local patch to `nitro-ui-bundler` (`patches/`, applied by `bun install`); re-check it when upgrading NitroUI.
+
+## Error reporting
+
+[Bugsnag](https://www.bugsnag.com) is wired in through the local module `Modules/ErrorReporting` (`import { ErrorReporting } from 'app-errorreporting'`), backed by `bugsnag-cocoa` (SwiftPM) and `bugsnag-android` (`Modules/ErrorReporting/android/build.gradle`). Set `NITRO_PUBLIC_BUGSNAG_API_KEY` in `.env`; reporting stays disabled while it is missing.
+
+- Reported automatically: native crashes, app hangs and OOMs; JavaScript errors thrown in event handlers, timers, animation frames, microtasks and native callbacks; unhandled promise rejections; render errors (`src/ErrorBoundary.tsx`, around the whole app).
+- Breadcrumbs: screen changes (also set as the event context, see `trackScreen` in `src/errorReporting.ts`) and `console.warn`/`console.error`.
+- Manual: `ErrorReporting.notify(error, { severity, context, metadata })`, `leaveBreadcrumb`, `setUser`, `setContext`.
+
+Uncaught errors in event handlers and native callbacks reach JavaScript through a listener added to nitro-core's `GlobalErrorHandler`, and every Release build writes the JavaScript source map to `.nitro/sourcemaps/<platform>/`. Both come from local patches (`patches/`); re-check them when upgrading NitroUI.
