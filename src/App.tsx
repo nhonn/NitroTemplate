@@ -5,7 +5,9 @@ import { createBottomTabNavigator, NavigationContainer } from 'nitro-ui-navigati
 import { Image, TapGestureRecognizer, Text, useColorScheme, View } from 'nitro-ui-renderer'
 import exploreIcon from './assets/icons/explore.svg'
 import homeIcon from './assets/icons/home.svg'
+import proIcon from './assets/icons/pro.svg'
 import logo from './assets/logo.svg'
+import { ProScreen } from './ProScreen'
 
 const Tab = createBottomTabNavigator()
 // Android and iOS before 26 have no glass, so buttons get a plain background there.
@@ -63,6 +65,11 @@ export function App() {
           name="Explore"
           component={ExploreScreen}
           options={{ tabBarIcon: Platform.select({ ios: { sfSymbol: 'safari' }, android: exploreIcon }) }}
+        />
+        <Tab.Screen
+          name="Pro"
+          component={ProScreen}
+          options={{ tabBarIcon: Platform.select({ ios: { sfSymbol: 'star' }, android: proIcon }) }}
         />
       </Tab.Navigator>
     </NavigationContainer>

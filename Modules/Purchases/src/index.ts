@@ -1,0 +1,12 @@
+export { Purchases, hasActiveEntitlement } from './Purchases'
+export type {
+  CustomerInfo,
+  EntitlementInfo,
+  LogInResult,
+  LogLevel,
+  Offering,
+  Offerings,
+  Package,
+  PackageType,
+  StoreProduct,
+} from './NativePurchases.nitro'

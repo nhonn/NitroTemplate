@@ -1,0 +1,91 @@
+diff --git a/src/buildOptions.ts b/src/buildOptions.ts
+index 4c7090596b7ac9e6f7d56b2109be65dc8a524ad1..11501b1d4c85a39927804ac19d336df4ac7b8cb0 100644
+--- a/src/buildOptions.ts
++++ b/src/buildOptions.ts
+@@ -3,6 +3,7 @@ import type { BundleOptions } from './bundle'
+ import { inlinePlatform } from './inlinePlatform'
+ import { nativeAssets } from './nativeAssets'
+ import { optimizeNitroReexports } from './optimizeNitroReexports'
++import { publicEnvDefines } from './publicEnv'
+ import { reactCompiler } from './reactCompiler'
+ import { removeRuntimeImports } from './removeRuntimeImports'
+ 
+@@ -21,6 +22,7 @@ export function buildOptions(entry: string, options: BundleOptions): RolldownOpt
+     transform: {
+       // Selects React's development or production build.
+       define: {
++        ...publicEnvDefines(entry),
+         __DEV__: mode === 'development' ? 'true' : 'false',
+         'process.env.NODE_ENV': JSON.stringify(mode),
+       },
+diff --git a/src/dev.ts b/src/dev.ts
+index 7628312c03e7dc44cde53bda8f23678b2960ab02..e87df137e838ea534d7ad8ef5f1988baa5b2db93 100644
+--- a/src/dev.ts
++++ b/src/dev.ts
+@@ -14,6 +14,7 @@ import { refreshPlugin } from './refreshPlugin'
+ import { basename, dirname, resolve } from 'node:path'
+ import { parseArgs } from 'node:util'
+ import { SourceMaps } from './sourceMaps'
++import { publicEnvDefines } from './publicEnv'
+ 
+ type BundleState = { code: string | Promise<BuildError>; clients: Map<string, ServerWebSocket<Client>> }
+ type PlatformBundle = BundleState & { engine: Promise<DevEngine> }
+@@ -74,7 +75,7 @@ const startEngine = async (platform: BundlePlatform, bundle: BundleState) => {
+       // Rolldown would otherwise turn it into a missing global at runtime.
+       handler(log.code === 'UNRESOLVED_IMPORT' ? 'error' : level, log)
+     },
+-    transform: { define: { __DEV__: 'true', 'process.env.NODE_ENV': '"development"' } },
++    transform: { define: { ...publicEnvDefines(entry), __DEV__: 'true', 'process.env.NODE_ENV': '"development"' } },
+     preserveEntrySignatures: false,
+     experimental: {
+       devMode: {
+diff --git a/src/publicEnv.ts b/src/publicEnv.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..e961c7f26dcf45a9f0fea9318b3898e16aa7eed3
+--- /dev/null
++++ b/src/publicEnv.ts
+@@ -0,0 +1,44 @@
++import { existsSync, readFileSync } from 'node:fs'
++import { dirname, join } from 'node:path'
++
++const prefix = 'NITRO_PUBLIC_'
++
++function findProjectRoot(entry: string): string | undefined {
++  let directory = dirname(entry)
++  while (true) {
++    if (existsSync(join(directory, 'app.json'))) return directory
++    const parent = dirname(directory)
++    if (parent === directory) return undefined
++    directory = parent
++  }
++}
++
++function parseEnvFile(path: string): Record<string, string> {
++  const values: Record<string, string> = {}
++  if (!existsSync(path)) return values
++  for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {
++    const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line)
++    if (match === null) continue
++    const [, key, raw] = match
++    const quoted = /^(['"])(.*)\1$/.exec(raw!)
++    values[key!] = quoted === null ? raw!.replace(/\s+#.*$/, '') : quoted[2]!
++  }
++  return values
++}
++
++/**
++ * `process.env.NITRO_PUBLIC_*` replacements for the app bundle, read from the project's `.env` and `.env.local`.
++ * Variables in the build's environment win, so CI can supply them without a file.
++ * Only the `NITRO_PUBLIC_` prefix is inlined, because every value ships inside the JavaScript bundle. Hermes has no
++ * `process` global, so any other `process.env` read becomes an empty object and unset variables read as `undefined`.
++ */
++export function publicEnvDefines(entry: string): Record<string, string> {
++  const root = findProjectRoot(entry)
++  const files = root === undefined ? {} : { ...parseEnvFile(join(root, '.env')), ...parseEnvFile(join(root, '.env.local')) }
++  // More specific defines take precedence over this fallback.
++  const defines: Record<string, string> = { 'process.env': '{}' }
++  for (const [key, value] of Object.entries({ ...files, ...process.env })) {
++    if (key.startsWith(prefix) && value !== undefined) defines[`process.env.${key}`] = JSON.stringify(value)
++  }
++  return defines
++}

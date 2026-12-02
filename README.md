@@ -43,3 +43,24 @@ bun fmt           # format (config in bunfig.toml); bun fmt --check in CI
 After upgrading `nitro-ui-*` packages, run `bun run nitro-ui upgrade --json` and apply any pending native migrations.
 
 Before shipping Android, replace the debug keystore used for `release` in `android/app/build.gradle.kts`.
+
+## In-app purchases
+
+[RevenueCat](https://www.revenuecat.com) is wired in through the local module `Modules/Purchases` (`import { Purchases } from 'app-purchases'`), backed by `purchases-ios` (SwiftPM, `Modules/Purchases/Package.swift`) and `purchases-android` (`Modules/Purchases/android/build.gradle`).
+
+1. Create a RevenueCat project with an App Store and a Play Store app, products, an entitlement and a current offering.
+2. `cp .env.example .env` and fill in the public SDK keys (`appl_…`, `goog_…`). Set the entitlement identifier in `proEntitlement` (`src/purchases.ts`). Purchases stay disabled while a key is missing.
+3. iOS: add the In-App Purchase capability to the `NitroUI` target. Android: the billing permission comes from the SDK; test with a build uploaded to a Play Console testing track.
+
+```ts
+const { current } = await Purchases.getOfferings()
+const customerInfo = await Purchases.purchasePackage(current!.packages[0]) // undefined when cancelled
+const isPro = customerInfo != null && hasActiveEntitlement(customerInfo, 'pro')
+const remove = Purchases.addCustomerInfoListener((info) => {})
+```
+
+`src/ProScreen.tsx` shows the current offering, purchase and restore. Also available: `getCustomerInfo`, `restorePurchases`, `logIn`, `logOut`, `getAppUserId`, `setLogLevel`.
+
+### Environment variables
+
+The bundler inlines `process.env.NITRO_PUBLIC_*` from `.env` and `.env.local` (both git-ignored) into the JavaScript bundle; variables already set in the build environment (e.g. CI) take precedence. Only the `NITRO_PUBLIC_` prefix is inlined, because every value ships in the app. Declare new variables in `src/env.d.ts`, and restart `bun run start` after editing `.env`. This comes from a local patch to `nitro-ui-bundler` (`patches/`, applied by `bun install`); re-check it when upgrading NitroUI.
