@@ -38,6 +38,8 @@ bun check         # type check
 bun fmt           # format (config in bunfig.toml); bun fmt --check in CI
 ```
 
+`bun install` points `core.hooksPath` at `.githooks/`. The `pre-commit` hook runs `bun fmt --staged` (formats and re-stages staged files) and `bun check`; a type error blocks the commit. Bypass once with `git commit --no-verify`.
+
 After upgrading `nitro-ui-*` packages, run `bun run nitro-ui upgrade --json` and apply any pending native migrations.
 
 Before shipping Android, replace the debug keystore used for `release` in `android/app/build.gradle.kts`.
