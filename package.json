@@ -13,7 +13,8 @@
     "postinstall": "nitro-ui prepare",
     "start": "nitro-ui start",
     "ios": "nitro-ui ios",
-    "android": "nitro-ui android"
+    "android": "nitro-ui android",
+    "rename": "bun scripts/rename.ts"
   },
   "dependencies": {
     "nitro-ui-core": "0.2.1",
