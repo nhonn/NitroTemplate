@@ -15,7 +15,8 @@
     "start": "nitro-ui start",
     "ios": "nitro-ui ios",
     "android": "nitro-ui android",
-    "rename": "bun scripts/rename.ts"
+    "rename": "bun scripts/rename.ts",
+    "bugsnag:upload": "bun scripts/bugsnag-upload.ts"
   },
   "dependencies": {
     "nitro-ui-core": "0.2.1",
@@ -28,11 +29,15 @@
     "app-errorreporting": "workspace:*"
   },
   "devDependencies": {
+    "@bugsnag/cli": "^3.10.7",
     "@types/react": "19.3.0",
     "typescript": "7.0.2"
   },
   "patchedDependencies": {
     "nitro-ui-bundler@0.2.1": "patches/nitro-ui-bundler@0.2.1.patch",
     "nitro-core@1.0.0-alpha.nightly.137.gd4793c40b8b8": "patches/nitro-core@1.0.0-alpha.nightly.137.gd4793c40b8b8.patch"
-  }
+  },
+  "trustedDependencies": [
+    "@bugsnag/cli"
+  ]
 }

@@ -74,3 +74,12 @@ The bundler inlines `process.env.NITRO_PUBLIC_*` from `.env` and `.env.local` (b
 - Manual: `ErrorReporting.notify(error, { severity, context, metadata })`, `leaveBreadcrumb`, `setUser`, `setContext`.
 
 Uncaught errors in event handlers and native callbacks reach JavaScript through a listener added to nitro-core's `GlobalErrorHandler`, and every Release build writes the JavaScript source map to `.nitro/sourcemaps/<platform>/`. Both come from local patches (`patches/`); re-check them when upgrading NitroUI.
+
+After building the Release app you ship, upload its symbols so stack traces show original code:
+
+```sh
+bun run bugsnag:upload ios [--archive App.xcarchive | --dsym App.app.dSYM]   # JS source map + dSYMs
+bun run bugsnag:upload android                                                 # JS source map + NDK symbols
+```
+
+The script reads the version from the native projects and the API key from `BUGSNAG_API_KEY` or `NITRO_PUBLIC_BUGSNAG_API_KEY`; add `--dry-run` to check it without uploading.
