@@ -19,14 +19,15 @@
     "bugsnag:upload": "bun scripts/bugsnag-upload.ts"
   },
   "dependencies": {
-    "nitro-ui-core": "0.2.1",
-    "nitro-ui-renderer": "0.2.1",
-    "nitro-ui-navigation": "0.2.1",
-    "nitro-ui-glass": "0.2.1",
-    "nitro-ui-cli": "0.2.1",
-    "react": "19.3.0",
+    "app-errorreporting": "workspace:*",
     "app-purchases": "workspace:*",
-    "app-errorreporting": "workspace:*"
+    "nanalytics": "0.1.0",
+    "nitro-ui-cli": "0.2.1",
+    "nitro-ui-core": "0.2.1",
+    "nitro-ui-glass": "0.2.1",
+    "nitro-ui-navigation": "0.2.1",
+    "nitro-ui-renderer": "0.2.1",
+    "react": "19.3.0"
   },
   "devDependencies": {
     "@bugsnag/cli": "^3.10.7",

@@ -70,7 +70,7 @@ The bundler inlines `process.env.NITRO_PUBLIC_*` from `.env` and `.env.local` (b
 [Bugsnag](https://www.bugsnag.com) is wired in through the local module `Modules/ErrorReporting` (`import { ErrorReporting } from 'app-errorreporting'`), backed by `bugsnag-cocoa` (SwiftPM) and `bugsnag-android` (`Modules/ErrorReporting/android/build.gradle`). Set `NITRO_PUBLIC_BUGSNAG_API_KEY` in `.env`; reporting stays disabled while it is missing.
 
 - Reported automatically: native crashes, app hangs and OOMs; JavaScript errors thrown in event handlers, timers, animation frames, microtasks and native callbacks; unhandled promise rejections; render errors (`src/ErrorBoundary.tsx`, around the whole app).
-- Breadcrumbs: screen changes (also set as the event context, see `trackScreen` in `src/errorReporting.ts`) and `console.warn`/`console.error`.
+- Breadcrumbs: screen changes (also set as the event context, see `recordScreenChange` in `src/errorReporting.ts`) and `console.warn`/`console.error`.
 - Manual: `ErrorReporting.notify(error, { severity, context, metadata })`, `leaveBreadcrumb`, `setUser`, `setContext`.
 
 Uncaught errors in event handlers and native callbacks reach JavaScript through a listener added to nitro-core's `GlobalErrorHandler`, and every Release build writes the JavaScript source map to `.nitro/sourcemaps/<platform>/`. Both come from local patches (`patches/`); re-check them when upgrading NitroUI.
@@ -83,3 +83,25 @@ bun run bugsnag:upload android                                                 #
 ```
 
 The script reads the version from the native projects and the API key from `BUGSNAG_API_KEY` or `NITRO_PUBLIC_BUGSNAG_API_KEY`; add `--dry-run` to check it without uploading.
+
+## Analytics
+
+[Google Analytics (GA4)](https://firebase.google.com/docs/analytics) comes from [`nanalytics`](https://www.npmjs.com/package/nanalytics) (Firebase Analytics, linked by `nitro-ui prepare`). Analytics calls are no-ops until the Firebase config files are added:
+
+1. Create a Firebase project with Google Analytics, and register the iOS and Android apps with the bundle ID and package name set by `rename`.
+2. iOS: put `GoogleService-Info.plist` in `ios/NitroUI/` (the synchronized group adds it to the target). Android: put `google-services.json` in `android/app/`; the Google services Gradle plugin applies only when the file exists.
+3. Rebuild the app.
+
+- Screen views: `screen_view` with the route name on every screen change (`src/screenTracking.ts`). Firebase's automatic screen reporting is off in `Info.plist` and `AndroidManifest.xml`.
+- Android drops the advertising ID (`AD_ID` permission removed), matching iOS, which links Firebase without IDFA support. App Tracking Transparency is not set up; see the package skill (`.agents/skills/nanalytics`) to add it.
+
+```ts
+import { logEvent, setUserId, setConsent } from 'nanalytics'
+
+logEvent('sign_up', { method: 'apple' }) // recommended events have typed params
+logEvent('plan_upgraded', { plan: 'pro' }) // custom event
+setUserId('user-123') // never PII
+setConsent({ analyticsStorage: false })
+```
+
+Debug: add `-FIRDebugEnabled` to the Xcode scheme's Run arguments, or `adb shell setprop debug.firebase.analytics.app <package>`, then watch Firebase console → DebugView.

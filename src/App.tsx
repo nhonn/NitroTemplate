@@ -6,8 +6,8 @@ import exploreIcon from './assets/icons/explore.svg'
 import homeIcon from './assets/icons/home.svg'
 import proIcon from './assets/icons/pro.svg'
 import logo from './assets/logo.svg'
-import { trackScreen } from './errorReporting'
 import { ProScreen } from './ProScreen'
+import { trackScreen } from './screenTracking'
 import { Button, Text, ThemeProvider, VStack } from './ui'
 
 const Tab = createBottomTabNavigator()

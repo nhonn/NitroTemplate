@@ -4,6 +4,9 @@ plugins {
   id("com.margelo.nitroui")
 }
 
+// Firebase config for analytics (nanalytics). Without the file the app builds and analytics calls are no-ops.
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
 android {
   namespace = "com.example.nitrotemplate"
   compileSdk = 36
