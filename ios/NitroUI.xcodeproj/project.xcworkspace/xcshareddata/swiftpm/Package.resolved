@@ -2,6 +2,15 @@
   "originHash" : "e195f54e2579e47c667fa790caf1ade777f0d9390ccfcc23784dcd007f50a902",
   "pins" : [
     {
+      "identity" : "purchases-ios-spm",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/RevenueCat/purchases-ios-spm.git",
+      "state" : {
+        "revision" : "f526476bcdbcb460a1948ccf25de8755406e357c",
+        "version" : "5.106.0"
+      }
+    },
+    {
       "identity" : "simdutf-swift",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/margelo/simdutf-swift.git",
