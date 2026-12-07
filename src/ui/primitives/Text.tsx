@@ -15,7 +15,9 @@ const toneRole: Record<TextTone, ColorRole> = {
   onAccent: 'onAccent',
 }
 
-export type TextProps = Omit<NativeTextProps, 'color' | 'fontSize' | 'fontWeight' | 'lineHeight'> & {
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
+
+export type TextProps = DistributiveOmit<NativeTextProps, 'color' | 'fontSize' | 'fontWeight' | 'lineHeight'> & {
   variant?: TypeVariant
   tone?: TextTone
   weight?: FontWeight
