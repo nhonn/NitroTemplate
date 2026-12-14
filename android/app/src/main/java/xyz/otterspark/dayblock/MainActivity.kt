@@ -1,4 +1,4 @@
-package com.example.nitrotemplate
+package xyz.otterspark.dayblock
 
 import com.margelo.nitroui.runtime.NitroActivity
 

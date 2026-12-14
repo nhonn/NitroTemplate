@@ -1,5 +1,5 @@
 {
-  "name": "nitro-template",
+  "name": "day-block",
   "private": true,
   "type": "module",
   "packageManager": "bun@1.4.4",
@@ -23,6 +23,7 @@
     "app-errorreporting": "workspace:*",
     "app-purchases": "workspace:*",
     "nanalytics": "0.1.0",
+    "nitro-mmkv": "0.6.1",
     "nitro-ui-cli": "0.6.1",
     "nitro-ui-core": "0.6.1",
     "nitro-ui-glass": "0.6.1",

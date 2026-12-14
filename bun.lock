@@ -3,11 +3,12 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "nitro-template",
+      "name": "day-block",
       "dependencies": {
         "app-errorreporting": "workspace:*",
         "app-purchases": "workspace:*",
         "nanalytics": "0.1.0",
+        "nitro-mmkv": "0.6.1",
         "nitro-ui-cli": "0.6.1",
         "nitro-ui-core": "0.6.1",
         "nitro-ui-glass": "0.6.1",
@@ -281,6 +282,8 @@
     "nitro-hermes-linux-x64": ["nitro-hermes-linux-x64@0.0.0-g563b73fc868409b3b59ca77278b9fad963e507aa.bd8fa4c217e528a82", "", { "os": "linux", "cpu": "x64" }, "sha512-9Bm20wH++UBmLyfw+KfcZ7D/91dc2WB7m8d33m3njo9VV+7rkBihR3q2baZqOT6LcyYrj1+DFRz3MHoIvs58AA=="],
 
     "nitro-hermes-windows64": ["nitro-hermes-windows64@0.0.0-g563b73fc868409b3b59ca77278b9fad963e507aa.bd8fa4c217e528a82", "", { "os": "win32", "cpu": "x64" }, "sha512-1xSK00svkf73g9PaBay+kTJ7GJv5ai04yZSYfawnTV/H6sy1lyyHH5UmQrrntzeIDiQi4qynFHmIo3WP7oeL7Q=="],
+
+    "nitro-mmkv": ["nitro-mmkv@0.6.1", "", { "dependencies": { "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8" } }, "sha512-je5KOj1Qkd0CdOYZGjeg3D6LLfP7h53LcjugBzPCE576tUQp+9DZ+PXO5iwx++HSyxJLEJB8Hb4KNZHi42Vn7Q=="],
 
     "nitro-networking": ["nitro-networking@0.6.1", "", { "dependencies": { "event-target-shim": "5.0.1", "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8", "web-streams-polyfill": "4.2.0" } }, "sha512-dKLbFgsE8gcjRfUBe56OtB1mgkpS9yYYTpNgJZ+AhZystWXrZR1tteXq1uRsO1tBlwYVzXh5vt5cI/KGtS9Mig=="],
 

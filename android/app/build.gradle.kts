@@ -8,11 +8,11 @@ plugins {
 if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
 
 android {
-  namespace = "com.example.nitrotemplate"
+  namespace = "xyz.otterspark.dayblock"
   compileSdk = 36
   ndkVersion = "29.0.14206865"
   defaultConfig {
-    applicationId = "com.example.nitrotemplate"
+    applicationId = "xyz.otterspark.dayblock"
     minSdk = 26
     targetSdk = 36
     versionCode = 1

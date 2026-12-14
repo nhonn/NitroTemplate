@@ -1,4 +1,4 @@
 {
-  "name": "NitroTemplate",
+  "name": "DayBlock",
   "modules": ["Modules/*", "node_modules/nitro-ui-glass"]
 }
