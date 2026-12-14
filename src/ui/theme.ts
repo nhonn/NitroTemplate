@@ -41,22 +41,23 @@ const light: ColorRoles = {
   border: palette.gray200,
 }
 
+// DayBlock is dark only: the colored blocks are designed against a near-black board.
 const dark: ColorRoles = {
-  background: palette.black,
-  surface: palette.gray900,
-  textPrimary: palette.white,
-  textSecondary: palette.gray200,
-  textTertiary: palette.gray500,
-  accent: palette.blue300,
-  accentFill: palette.blue600,
-  onAccent: palette.white,
+  background: palette.ink950,
+  surface: palette.ink850,
+  textPrimary: palette.ink100,
+  textSecondary: palette.ink300,
+  textTertiary: palette.ink400,
+  accent: palette.orange400,
+  accentFill: palette.orange400,
+  onAccent: palette.ink950,
   danger: palette.red300,
   dangerFill: palette.red700,
   onDanger: palette.white,
   success: palette.green300,
-  fill: palette.gray800,
-  separator: palette.gray750,
-  border: palette.gray700,
+  fill: palette.ink800,
+  separator: palette.ink800,
+  border: palette.ink700,
 }
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'glass'
@@ -110,7 +111,7 @@ function createTheme(scheme: ColorSchemeName, c: ColorRoles): Theme {
         shadow: scheme === 'light' ? elevation.low : [],
       },
       input: {
-        background: c.background,
+        background: c.surface,
         border: c.border,
         borderInvalid: c.danger,
         radius: radius.md,

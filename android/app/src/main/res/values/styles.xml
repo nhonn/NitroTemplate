@@ -1,6 +1,8 @@
 <resources>
-  <style name="NitroUITheme" parent="Theme.Material3.DayNight.NoActionBar">
-    <item name="android:windowLightStatusBar">true</item>
-    <item name="android:windowLightNavigationBar">true</item>
+  <!-- DayBlock is dark only: light system bar icons on the near-black board. -->
+  <style name="NitroUITheme" parent="Theme.Material3.Dark.NoActionBar">
+    <item name="android:windowBackground">@color/board</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:windowLightNavigationBar">false</item>
   </style>
 </resources>

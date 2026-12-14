@@ -1,6 +1,13 @@
-# NitroTemplate
+# DayBlock
 
-Starter for new [NitroUI](https://nitro-ui.com) apps: iOS and Android projects, a tab navigator, Liquid Glass, and agent skills (`.agents/skills`).
+A habit tracker for a fixed-length challenge (66 days by default), built with [NitroUI](https://nitro-ui.com) from NitroTemplate. Each habit is a colored block on a 4-column board; finishing it clears the block and its neighbors grow into the space.
+
+- **Today**: tap a block to add progress (each tap adds the habit's step); reaching the target turns it orange, then it leaves the board. Hold a block to edit it, mark it done or delete it. `+` adds a habit; "N done" lists today's finished habits with undo.
+- **Board**: `src/grid/pack.ts` packs habits into connected blocks (harder habits get more cells) and replays the day's completions in order, so the board looks the same after a relaunch. `src/grid/geometry.ts` draws each block from cell, bridge and gap-crossing views with rounded outer and inner corners. Tests: `bun test tests`.
+- **Data**: one JSON state in MMKV (`src/habits/store.ts`). Streaks, points (easy 8, medium 12, hard 20), clean boards, gems (one per 5 clean boards, spent to keep streaks through a missed day) and trophies are derived in `src/habits/stats.ts`.
+- **Look**: dark only (forced in `Info.plist` and the Android theme), set in [Allo](https://github.com/joshpuckett/allo) by Josh Puckett (`src/assets/fonts`, SIL OFL 1.1), icons from Material Symbols Rounded (Apache 2.0).
+
+The rest of this README is the template's setup guide.
 
 ## Create an app
 

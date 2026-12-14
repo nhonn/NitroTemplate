@@ -31,7 +31,40 @@ export const palette = {
   green300: 0x30db5bff,
   green600: 0x248a3dff,
   green700: 0x1e7b34ff,
+
+  // DayBlock surfaces: a warm near-black board with slightly lifted cells and chips.
+  ink950: 0x161616ff,
+  ink900: 0x1f1f1fff,
+  ink850: 0x262626ff,
+  ink800: 0x2e2e2eff,
+  ink700: 0x3a3a3aff,
+  ink400: 0x8a8a8aff,
+  ink300: 0xa8a8a8ff,
+  ink100: 0xf2f2f2ff,
+
+  orange400: 0xf5a524ff,
+  orange500: 0xee9620ff,
+  orange900: 0x4a2a00ff,
 } as const
+
+/** A block color: its fill and the ink drawn on top of it. */
+export type BlockSwatch = { fill: number; ink: number; inkMuted: number }
+
+/** Habit block colors. The ink is a deep shade of the fill, except on the saturated blue. */
+export const blockSwatches = {
+  blue: { fill: 0x2f3df0ff, ink: 0xd6dcffff, inkMuted: 0xa9b2ffff },
+  sky: { fill: 0xa3d5f2ff, ink: 0x11476bff, inkMuted: 0x3a6f92ff },
+  yellow: { fill: 0xf2c84eff, ink: 0x6b4708ff, inkMuted: 0x93702aff },
+  salmon: { fill: 0xef9d7cff, ink: 0x7d2a0dff, inkMuted: 0xa55134ff },
+  pink: { fill: 0xf1b9ebff, ink: 0x8f1780ff, inkMuted: 0xae4aa2ff },
+  green: { fill: 0x93d99dff, ink: 0x165a26ff, inkMuted: 0x3f7d4cff },
+  sand: { fill: 0xe8d7bcff, ink: 0x6a5233ff, inkMuted: 0x8d7556ff },
+  lilac: { fill: 0xb9b2f5ff, ink: 0x352a8fff, inkMuted: 0x5a50acff },
+} as const satisfies Record<string, BlockSwatch>
+export type BlockColor = keyof typeof blockSwatches
+
+/** The color a block turns while its completion is celebrated. */
+export const doneSwatch: BlockSwatch = { fill: palette.orange500, ink: palette.orange900, inkMuted: 0x7a4a10ff }
 
 export const space = {
   none: 0,
@@ -59,6 +92,7 @@ export type TypeStyle = { fontSize: number; lineHeight: number; fontWeight: Font
 
 /** Mirrors the iOS text styles at the default content size. */
 export const typeScale = {
+  display: { fontSize: 44, lineHeight: 48, fontWeight: 'semibold' },
   largeTitle: { fontSize: 34, lineHeight: 41, fontWeight: 'bold' },
   title: { fontSize: 28, lineHeight: 34, fontWeight: 'bold' },
   title2: { fontSize: 22, lineHeight: 28, fontWeight: 'semibold' },
@@ -68,6 +102,7 @@ export const typeScale = {
   subheadline: { fontSize: 15, lineHeight: 20, fontWeight: 'regular' },
   footnote: { fontSize: 13, lineHeight: 18, fontWeight: 'regular' },
   caption: { fontSize: 12, lineHeight: 16, fontWeight: 'regular' },
+  micro: { fontSize: 11, lineHeight: 14, fontWeight: 'medium' },
 } as const satisfies Record<string, TypeStyle>
 export type TypeVariant = keyof typeof typeScale
 

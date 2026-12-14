@@ -1,0 +1,87 @@
+import type { DayKey } from './dates'
+import type { Habit } from './model'
+
+/** The board a new install opens with, so the grid has something to show. Users can edit or delete each one. */
+export function sampleHabits(today: DayKey): Habit[] {
+  const base = { createdOn: today }
+  return [
+    {
+      ...base,
+      id: 'run',
+      title: 'Run 5km',
+      icon: 'directions_run',
+      color: 'blue',
+      target: 5,
+      unit: 'km',
+      step: 1,
+      difficulty: 'hard',
+    },
+    {
+      ...base,
+      id: 'wake',
+      title: 'Wake up at 7AM',
+      icon: 'wb_twilight',
+      color: 'sky',
+      target: 1,
+      unit: '',
+      step: 1,
+      difficulty: 'easy',
+      dueBy: 7 * 60,
+    },
+    {
+      ...base,
+      id: 'pushups',
+      title: '20 push-ups',
+      icon: 'sports_gymnastics',
+      color: 'yellow',
+      target: 20,
+      unit: 'reps',
+      step: 5,
+      difficulty: 'medium',
+    },
+    {
+      ...base,
+      id: 'read',
+      title: 'Read 20 pages',
+      icon: 'menu_book',
+      color: 'salmon',
+      target: 20,
+      unit: 'pages',
+      step: 5,
+      difficulty: 'medium',
+    },
+    {
+      ...base,
+      id: 'meditate',
+      title: 'Meditate 5 min',
+      icon: 'self_improvement',
+      color: 'pink',
+      target: 5,
+      unit: 'min',
+      step: 5,
+      difficulty: 'easy',
+    },
+    {
+      ...base,
+      id: 'shower',
+      title: 'Cold shower',
+      icon: 'shower',
+      color: 'green',
+      target: 3,
+      unit: 'min',
+      step: 3,
+      difficulty: 'easy',
+    },
+    {
+      ...base,
+      id: 'water',
+      title: 'Drink 2L water',
+      icon: 'water_drop',
+      color: 'sand',
+      target: 2,
+      unit: 'L',
+      step: 0.5,
+      difficulty: 'easy',
+    },
+  ]
+}

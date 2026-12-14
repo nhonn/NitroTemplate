@@ -1,4 +1,5 @@
 import { Text as NativeText, type FontWeight, type TextProps as NativeTextProps } from 'nitro-ui-renderer'
+import { fonts } from '../fonts'
 import type { ColorRole } from '../theme'
 import { useTheme } from '../ThemeProvider'
 import type { TypeVariant } from '../tokens'
@@ -30,9 +31,9 @@ export function Text({ variant = 'body', tone = 'primary', weight, color, ...res
   const type = typography[variant]
   return (
     <NativeText
+      font={fonts[weight ?? type.fontWeight]}
       fontSize={type.fontSize}
       lineHeight={type.lineHeight}
-      fontWeight={weight ?? type.fontWeight}
       color={color ?? theme.colors[toneRole[tone]]}
       {...rest}
     />
