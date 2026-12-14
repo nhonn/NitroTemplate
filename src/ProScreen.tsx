@@ -48,7 +48,7 @@ export function ProScreen() {
   if (!Purchases.isConfigured) {
     return (
       <View layout={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
-        <Text color={0x666666ff}>Add your RevenueCat API keys to .env (see .env.example).</Text>
+        <Text color={0x666666ff}>Add your RevenueCat API keys to src/config.ts.</Text>
       </View>
     )
   }

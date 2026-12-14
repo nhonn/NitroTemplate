@@ -36,7 +36,7 @@ bun run ios       # build and run on iOS
 bun run android   # build and run on Android
 bun check         # type check
 bun fmt           # format (config in bunfig.toml); bun fmt --check in CI
-bun run clean     # delete git-ignored files (node_modules, .nitro, builds); --dry-run, --all also drops .env
+bun run clean     # delete git-ignored files (node_modules, .nitro, builds); --dry-run, --all also drops local config
 ```
 
 `bun install` points `core.hooksPath` at `.githooks/`. The `pre-commit` hook runs `bun fmt --staged` (formats and re-stages staged files) and `bun check`; a type error blocks the commit. Bypass once with `git commit --no-verify`.
@@ -50,7 +50,7 @@ Before shipping Android, replace the debug keystore used for `release` in `andro
 [RevenueCat](https://www.revenuecat.com) is wired in through the local module `Modules/Purchases` (`import { Purchases } from 'app-purchases'`), backed by `purchases-ios` (SwiftPM, `Modules/Purchases/Package.swift`) and `purchases-android` (`Modules/Purchases/android/build.gradle`).
 
 1. Create a RevenueCat project with an App Store and a Play Store app, products, an entitlement and a current offering.
-2. `cp .env.example .env` and fill in the public SDK keys (`appl_…`, `goog_…`). Set the entitlement identifier in `proEntitlement` (`src/purchases.ts`). Purchases stay disabled while a key is missing.
+2. Put the public SDK keys (`appl_…`, `goog_…`) in `revenueCatApiKeys` (`src/config.ts`). Set the entitlement identifier in `proEntitlement` (`src/purchases.ts`). Purchases stay disabled while a key is missing.
 3. iOS: add the In-App Purchase capability to the `NitroUI` target. Android: the billing permission comes from the SDK; test with a build uploaded to a Play Console testing track.
 
 ```ts
@@ -62,13 +62,9 @@ const remove = Purchases.addCustomerInfoListener((info) => {})
 
 `src/ProScreen.tsx` shows the current offering, purchase and restore. Also available: `getCustomerInfo`, `restorePurchases`, `logIn`, `logOut`, `getAppUserId`, `setLogLevel`.
 
-### Environment variables
-
-The bundler inlines `process.env.NITRO_PUBLIC_*` from `.env` and `.env.local` (both git-ignored) into the JavaScript bundle; variables already set in the build environment (e.g. CI) take precedence. Only the `NITRO_PUBLIC_` prefix is inlined, because every value ships in the app. Declare new variables in `src/env.d.ts`, and restart `bun run start` after editing `.env`. This comes from a local patch to `nitro-ui-bundler` (`patches/`, applied by `bun install`); re-check it when upgrading NitroUI.
-
 ## Error reporting
 
-[Bugsnag](https://www.bugsnag.com) is wired in through the local module `Modules/ErrorReporting` (`import { ErrorReporting } from 'app-errorreporting'`), backed by `bugsnag-cocoa` (SwiftPM) and `bugsnag-android` (`Modules/ErrorReporting/android/build.gradle`). Set `NITRO_PUBLIC_BUGSNAG_API_KEY` in `.env`; reporting stays disabled while it is missing.
+[Bugsnag](https://www.bugsnag.com) is wired in through the local module `Modules/ErrorReporting` (`import { ErrorReporting } from 'app-errorreporting'`), backed by `bugsnag-cocoa` (SwiftPM) and `bugsnag-android` (`Modules/ErrorReporting/android/build.gradle`). Set `bugsnagApiKey` in `src/config.ts`; reporting stays disabled while it is empty.
 
 - Reported automatically: native crashes, app hangs and OOMs; JavaScript errors thrown in event handlers, timers, animation frames, microtasks and native callbacks; unhandled promise rejections; render errors (`src/ErrorBoundary.tsx`, around the whole app).
 - Breadcrumbs: screen changes (also set as the event context, see `recordScreenChange` in `src/errorReporting.ts`) and `console.warn`/`console.error`.
@@ -83,7 +79,7 @@ bun run bugsnag:upload ios [--archive App.xcarchive | --dsym App.app.dSYM]   # J
 bun run bugsnag:upload android                                                 # JS source map + NDK symbols
 ```
 
-The script reads the version from the native projects and the API key from `BUGSNAG_API_KEY` or `NITRO_PUBLIC_BUGSNAG_API_KEY`; add `--dry-run` to check it without uploading.
+The script reads the version from the native projects and the API key from `BUGSNAG_API_KEY` or `bugsnagApiKey` in `src/config.ts`; add `--dry-run` to check it without uploading.
 
 ## Analytics
 

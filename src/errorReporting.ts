@@ -1,10 +1,8 @@
 import { ErrorReporting } from 'app-errorreporting'
-
-// Set in .env (see .env.example). Error reporting stays disabled while the key is missing.
-const apiKey = process.env.NITRO_PUBLIC_BUGSNAG_API_KEY
+import { bugsnagApiKey } from './config'
 
 export function startErrorReporting() {
-  if (apiKey) ErrorReporting.start(apiKey)
+  if (bugsnagApiKey) ErrorReporting.start(bugsnagApiKey)
 }
 
 /** Records a navigation breadcrumb and labels later events with the screen. */

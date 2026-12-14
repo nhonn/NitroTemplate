@@ -7,11 +7,12 @@
 // - the JavaScript source map, which the bundler writes to .nitro/sourcemaps/<platform>/ on every Release build;
 // - iOS: dSYMs from the archive or the given dSYM, else from the latest Release device build in DerivedData;
 // - Android: unstripped native libraries (NDK symbols) of the release variant.
-// The API key is BUGSNAG_API_KEY, else NITRO_PUBLIC_BUGSNAG_API_KEY from the environment, .env or .env.local.
+// The API key is BUGSNAG_API_KEY from the environment, else bugsnagApiKey in src/config.ts.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { $ } from 'bun'
+import { bugsnagApiKey } from '../src/config'
 
 const root = join(import.meta.dir, '..')
 const usage =
@@ -34,17 +35,6 @@ function fail(message: string): never {
   process.exit(1)
 }
 
-function readEnvFile(name: string): Record<string, string> {
-  const path = join(root, name)
-  if (!existsSync(path)) return {}
-  const entries = readFileSync(path, 'utf8')
-    .split(/\r?\n/)
-    .map((line) => /^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=\s*['"]?(.*?)['"]?\s*$/.exec(line))
-    .filter((match) => match !== null)
-    .map(([, key, value]) => [key!, value!])
-  return Object.fromEntries(entries)
-}
-
 const platform = positionals[0]
 if (positionals.length !== 1 || (platform !== 'ios' && platform !== 'android')) fail('Choose one platform.')
 if (platform === 'android' && (values.archive !== undefined || values.dsym !== undefined)) {
@@ -52,11 +42,8 @@ if (platform === 'android' && (values.archive !== undefined || values.dsym !== u
 }
 if (values.archive !== undefined && values.dsym !== undefined) fail('Pass either --archive or --dsym.')
 
-const env = { ...readEnvFile('.env'), ...readEnvFile('.env.local'), ...process.env }
-const apiKey =
-  env.BUGSNAG_API_KEY ||
-  env.NITRO_PUBLIC_BUGSNAG_API_KEY ||
-  fail('Set BUGSNAG_API_KEY or NITRO_PUBLIC_BUGSNAG_API_KEY.')
+const env = process.env
+const apiKey = env.BUGSNAG_API_KEY || bugsnagApiKey || fail('Set bugsnagApiKey in src/config.ts or BUGSNAG_API_KEY.')
 
 const sourceMaps = join(root, '.nitro', 'sourcemaps', platform)
 const bundle = join(sourceMaps, 'main.js')

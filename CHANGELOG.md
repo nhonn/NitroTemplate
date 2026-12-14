@@ -8,5 +8,6 @@
 
 ### Changed
 
-- NitroUI packages upgraded to 0.6.1 and `@bugsnag/cli` to 3.10.9. `Linking` moved out of `nitro-ui-core` into the new `nitro-links` package, now an app dependency (rebuild the native app). The bundler patch (`NITRO_PUBLIC_*` env inlining and Release source maps in `.nitro/sourcemaps/`) is ported to `nitro-ui-bundler` 0.6.1.
+- NitroUI packages upgraded to 0.6.1 and `@bugsnag/cli` to 3.10.9. `Linking` moved out of `nitro-ui-core` into the new `nitro-links` package, now an app dependency (rebuild the native app). The bundler patch (Release source maps in `.nitro/sourcemaps/`) is ported to `nitro-ui-bundler` 0.6.1.
+- API keys are hardcoded in `src/config.ts` instead of `.env`: the bundler no longer inlines `NITRO_PUBLIC_*` variables, and `.env.example` and `src/env.d.ts` are gone. Move any keys from your `.env` into `src/config.ts`.
 - Screen tracking moved from `src/errorReporting.ts` to `src/screenTracking.ts`, which also logs analytics; `errorReporting.ts` exports `recordScreenChange` for the breadcrumb and context.

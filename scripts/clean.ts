@@ -3,7 +3,7 @@
 //
 //   bun run clean [--dry-run] [--all]
 //
-// Local configuration (.env, .env.local, android/local.properties, .codegraph) is kept
+// Local configuration (android/local.properties, .codegraph) is kept
 // unless --all is passed. Tracked and untracked-but-not-ignored files are never touched.
 // Run `bun install` afterwards to restore dependencies and regenerate .nitro.
 import { join } from 'node:path'
@@ -19,7 +19,7 @@ const { values } = parseArgs({
   strict: true,
 })
 
-const keep = ['.env', '.env.local', 'android/local.properties', '.codegraph']
+const keep = ['android/local.properties', '.codegraph']
 
 // Pathspec exclusions instead of `-e !pattern`: nested .gitignore files (e.g. .codegraph's)
 // take precedence over command-line patterns.

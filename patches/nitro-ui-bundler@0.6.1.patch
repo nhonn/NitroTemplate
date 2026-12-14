@@ -1,24 +1,3 @@
-diff --git a/src/buildOptions.ts b/src/buildOptions.ts
-index 4286ee365888985734bbe732e3df6a04eb4e550f..a36849619102e8338500d2c0a2192d40f7a3fd86 100644
---- a/src/buildOptions.ts
-+++ b/src/buildOptions.ts
-@@ -3,6 +3,7 @@ import type { BundleMode, BundleOptions } from './bundle'
- import { inlinePlatform } from './inlinePlatform'
- import { nativeAssets } from './nativeAssets'
- import { optimizeNitroReexports } from './optimizeNitroReexports'
-+import { publicEnvDefines } from './publicEnv'
- import { appPlugins } from './plugins'
- import { reactCompiler } from './reactCompiler'
- import { removeRuntimeImports } from './removeRuntimeImports'
-@@ -42,7 +43,7 @@ export function buildOptions(entry: string, options: BundleOptions): InputOption
-       mainFields: ['module', 'main'],
-     },
-     transform: {
--      define: define(mode),
-+      define: { ...publicEnvDefines(entry), ...define(mode) },
-       jsx: { runtime: 'automatic', development: development },
-     },
-     onLog(level, log, handler) {
 diff --git a/src/bundle.ts b/src/bundle.ts
 index 04a59710fd0aeeadb313897a1f54610ab28414d8..a025f037e16ab140e8ff7e46ea044a71805e2fa8 100644
 --- a/src/bundle.ts
@@ -51,10 +30,11 @@ index 04a59710fd0aeeadb313897a1f54610ab28414d8..a025f037e16ab140e8ff7e46ea044a71
  }
 diff --git a/src/composeSourceMaps.ts b/src/composeSourceMaps.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..ca3086539251db972e599378003843a9771f39ee
+index 0000000000000000000000000000000000000000..8173fdd2c0dd96a3272b4ace92cc98c3ea3768b3
 --- /dev/null
 +++ b/src/composeSourceMaps.ts
-@@ -0,0 +1,198 @@
+@@ -0,0 +1,210 @@
++import { existsSync } from 'node:fs'
 +import { mkdir, writeFile } from 'node:fs/promises'
 +import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 +
@@ -75,6 +55,17 @@ index 0000000000000000000000000000000000000000..ca3086539251db972e599378003843a9
 +/** hermesc's `-output-source-map`: generated columns are bytecode offsets into main.hbc. */
 +interface HermesSourceMap extends RawSourceMap {
 +  x_hermes_function_offsets?: unknown
++}
++
++/** The nearest directory above the entry with an app.json. */
++export function findProjectRoot(entry: string): string | undefined {
++  let directory = dirname(entry)
++  while (true) {
++    if (existsSync(join(directory, 'app.json'))) return directory
++    const parent = dirname(directory)
++    if (parent === directory) return undefined
++    directory = parent
++  }
 +}
 +
 +/** Rolldown's `sourcemapPathTransform`: absolute source paths, independent of where the map would be written. */
@@ -253,94 +244,19 @@ index 0000000000000000000000000000000000000000..ca3086539251db972e599378003843a9
 +  await writeFile(join(directory, 'main.js'), source)
 +  await writeFile(join(directory, 'main.js.map'), JSON.stringify(composed))
 +}
-diff --git a/src/dev.ts b/src/dev.ts
-index d06942cd55affc3c4050870fb138fee4557a2bed..ce28de4e8b156f88d9f8cfc5ffefec581a43e570 100644
---- a/src/dev.ts
-+++ b/src/dev.ts
-@@ -16,6 +16,7 @@ import { refreshPlugin } from './refreshPlugin'
- import { basename, resolve } from 'node:path'
- import { parseArgs } from 'node:util'
- import { SourceMaps } from './sourceMaps'
-+import { publicEnvDefines } from './publicEnv'
- 
- type BundleState = { code: string | Promise<BuildError>; clients: Map<string, ServerWebSocket<Client>> }
- type PlatformBundle = BundleState & { engine: Promise<DevEngine> }
-@@ -93,7 +94,7 @@ const startEngine = async (platform: BundlePlatform, bundle: BundleState) => {
-       handler(log.code === 'UNRESOLVED_IMPORT' ? 'error' : level, log)
-     },
-     transform: {
--      define: devServerDefine,
-+      define: { ...publicEnvDefines(entry), ...devServerDefine },
-       jsx: { runtime: 'automatic', development: true },
-     },
-     preserveEntrySignatures: false,
-diff --git a/src/publicEnv.ts b/src/publicEnv.ts
-new file mode 100644
-index 0000000000000000000000000000000000000000..faf12dd223f048eb32b1aebe9bbce3c9fe270135
---- /dev/null
-+++ b/src/publicEnv.ts
-@@ -0,0 +1,45 @@
-+import { existsSync, readFileSync } from 'node:fs'
-+import { dirname, join } from 'node:path'
-+
-+const prefix = 'NITRO_PUBLIC_'
-+
-+/** The nearest directory above the entry with an app.json. */
-+export function findProjectRoot(entry: string): string | undefined {
-+  let directory = dirname(entry)
-+  while (true) {
-+    if (existsSync(join(directory, 'app.json'))) return directory
-+    const parent = dirname(directory)
-+    if (parent === directory) return undefined
-+    directory = parent
-+  }
-+}
-+
-+function parseEnvFile(path: string): Record<string, string> {
-+  const values: Record<string, string> = {}
-+  if (!existsSync(path)) return values
-+  for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {
-+    const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line)
-+    if (match === null) continue
-+    const [, key, raw] = match
-+    const quoted = /^(['"])(.*)\1$/.exec(raw!)
-+    values[key!] = quoted === null ? raw!.replace(/\s+#.*$/, '') : quoted[2]!
-+  }
-+  return values
-+}
-+
-+/**
-+ * `process.env.NITRO_PUBLIC_*` replacements for the app bundle, read from the project's `.env` and `.env.local`.
-+ * Variables in the build's environment win, so CI can supply them without a file.
-+ * Only the `NITRO_PUBLIC_` prefix is inlined, because every value ships inside the JavaScript bundle. Hermes has no
-+ * `process` global, so any other `process.env` read becomes an empty object and unset variables read as `undefined`.
-+ */
-+export function publicEnvDefines(entry: string): Record<string, string> {
-+  const root = findProjectRoot(entry)
-+  const files = root === undefined ? {} : { ...parseEnvFile(join(root, '.env')), ...parseEnvFile(join(root, '.env.local')) }
-+  // More specific defines take precedence over this fallback.
-+  const defines: Record<string, string> = { 'process.env': '{}' }
-+  for (const [key, value] of Object.entries({ ...files, ...process.env })) {
-+    if (key.startsWith(prefix) && value !== undefined) defines[`process.env.${key}`] = JSON.stringify(value)
-+  }
-+  return defines
-+}
 diff --git a/src/release.ts b/src/release.ts
-index 0910943c3a612ef99727a6c6596bacfa91caced8..1e64e80ae316c0ded82e0b372d73826e51c89791 100644
+index 0910943c3a612ef99727a6c6596bacfa91caced8..f3df613e8d670be507814b43a8b38de0ded01349 100644
 --- a/src/release.ts
 +++ b/src/release.ts
-@@ -4,8 +4,10 @@ import { basename, dirname, join, resolve } from 'node:path'
+@@ -4,6 +4,7 @@ import { basename, dirname, join, resolve } from 'node:path'
  import { spawn } from 'bun'
  import { SourceMapConsumer, SourceMapGenerator } from 'source-map-js'
  import { bundle, type BundleOptions } from './bundle'
-+import { writeReleaseSourceMap } from './composeSourceMaps'
++import { findProjectRoot, writeReleaseSourceMap } from './composeSourceMaps'
  import type { BundlePlatform } from './inlinePlatform'
  import type { AppPlugins } from './plugins'
-+import { findProjectRoot } from './publicEnv'
  import { splitStaticFramework } from './staticFramework'
- 
- /** Static Hermes and Hermes bytecode flags of a Release build. */
-@@ -47,9 +49,11 @@ async function buildRelease(entry: string, file: string, options: BundleOptions,
+@@ -47,9 +48,11 @@ async function buildRelease(entry: string, file: string, options: BundleOptions,
      const unit = join(directory, 'framework.c')
      let appMaps: Awaited<ReturnType<typeof splitStaticFramework>>['appMaps'] = []
      if (frameworkSource === undefined) {
@@ -354,7 +270,7 @@ index 0910943c3a612ef99727a6c6596bacfa91caced8..1e64e80ae316c0ded82e0b372d73826e
        appMaps = split.appMaps
        const framework = join(directory, 'framework.js')
        await writeFile(framework, split.framework)
-@@ -66,9 +70,13 @@ __attribute__((constructor)) static void registerNitroUIFramework(void) {
+@@ -66,9 +69,13 @@ __attribute__((constructor)) static void registerNitroUIFramework(void) {
        }
      }
  
