@@ -1,13 +1,14 @@
 {
   "name": "create-nitro-template",
   "version": "0.1.0",
-  "description": "Create a NitroUI app from NitroTemplate: bun create nitro-template MyApp",
+  "description": "Interactive generator for NitroUI apps from NitroTemplate or any template repository: bun create nitro-template",
   "type": "module",
   "bin": {
     "create-nitro-template": "index.ts"
   },
   "files": [
-    "index.ts"
+    "index.ts",
+    "templates.ts"
   ],
   "engines": {
     "bun": ">=1.4.4"
@@ -16,5 +17,11 @@
     "type": "git",
     "url": "git+https://github.com/nhonn/NitroTemplate.git",
     "directory": "create"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5"
   }
 }

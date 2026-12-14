@@ -4,7 +4,7 @@
 
 ### Added
 
-- `create-nitro-template` generator (`create/`): `bun create nitro-template MyApp --id com.acme.myapp` clones the template, renames it, starts a fresh git history, installs dependencies, makes the first commit and can create the GitHub repository (`--github`). See README → Create an app.
+- `create-nitro-template` generator (`create/`): `bun create nitro-template` runs an interactive wizard (template, name, directory, bundle ID, display name, Apple team, install, git, GitHub repository) and creates the app; every question is also an option, `-y` takes the defaults. Templates are listed in `create/templates.ts`, any git repository can be used, and `create-template.json` describes how a template is created. See README → Create an app.
 - Google Analytics (GA4) through [`nanalytics`](https://www.npmjs.com/package/nanalytics) 0.1.0: a `screen_view` on every screen change, Firebase's automatic screen reporting turned off, and no Android advertising ID. Analytics calls are no-ops until `GoogleService-Info.plist` (`ios/NitroUI/`) and `google-services.json` (`android/app/`) are added; see README → Analytics.
 
 ### Changed

@@ -1,0 +1,24 @@
+{
+  "name": "NitroTemplate",
+  "fields": ["id", "displayName", "team"],
+  "remove": ["create"],
+  "write": {
+    "CHANGELOG.md": "# Changelog\n\n## Unreleased\n"
+  },
+  "replace": [{ "file": "README.md", "pattern": "^# .*$", "replacement": "# {displayName}" }],
+  "rename": [
+    "bun",
+    "scripts/rename.ts",
+    "--name",
+    "{name}",
+    "--id",
+    "{id}",
+    "--display-name",
+    "{displayName}",
+    "--team",
+    "{team}"
+  ],
+  "install": ["bun", "install"],
+  "next": ["bun run ios", "bun run android"],
+  "notes": "API keys go in src/config.ts; see the README for purchases, error reporting and analytics."
+}

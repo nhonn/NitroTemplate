@@ -4,15 +4,43 @@ Starter for new [NitroUI](https://nitro-ui.com) apps: iOS and Android projects, 
 
 ## Create an app
 
-Like `react-native init`, the `create-nitro-template` generator (`create/`) clones this template, renames it, starts a fresh git history, installs dependencies and makes the first commit:
+The `create-nitro-template` generator (`create/`) is an interactive wizard, like `react-native init` or `create-vite`:
 
 ```sh
-bun create nitro-template MyApp --id com.acme.myapp --display-name "My App" --team ABCDE12345
+bun create nitro-template
 ```
 
-Leave out options to be prompted for them. Other options: `--directory`, `--template <git url | path>`, `--branch`, `--github [owner/]repo` (creates a private repo with `gh` and pushes; add `--public` for a public one), `--skip-install`, `--skip-git`. See `--help`.
+It asks for the template, app name, directory, bundle ID, display name and Apple team, whether to install dependencies, initialize git and create a GitHub repository, shows a summary, and then clones, renames, installs and makes the first commit. Ctrl+C at any question removes what was downloaded.
 
-`bun create nitro-template` needs the package published to npm (`cd create && npm publish`). Until then, run it from a clone of the template: `bun create/index.ts MyApp --id com.acme.myapp`.
+Every question can be answered up front, and `-y` takes the defaults for the rest (also used when there is no terminal, e.g. in CI):
+
+```sh
+bun create nitro-template MyApp -y --id com.acme.myapp --display-name "My App" --team ABCDE12345 --github acme/my-app
+```
+
+Options: `-t, --template <id | owner/repo[#ref] | git url | path>`, `--branch`, `--directory`, `--id`, `--display-name`, `--team`, `--github [owner/]repo`, `--public`, `--skip-install`, `--skip-git`, `-y`, `--list`. See `--help`.
+
+`bun create nitro-template` needs the package published to npm (`cd create && npm publish`). Until then, run it from a clone of this repository: `cd create && bun install && bun index.ts`.
+
+### Templates
+
+The wizard offers the templates in `create/templates.ts`, plus "Other…" for any git URL, GitHub `owner/repo` or local path. To offer another template, add an entry there.
+
+A template repository describes how it is created in `create-template.json` at its root (this repository's is the example). All fields are optional:
+
+| Field     | Purpose                                                                                                     |
+| --------- | ----------------------------------------------------------------------------------------------------------- |
+| `name`    | Template name, used in the first commit message                                                             |
+| `fields`  | Extra questions: `id` (bundle ID), `displayName`, `team` (Apple team)                                       |
+| `remove`  | Paths deleted from the new app; `create-template.json` itself always is                                     |
+| `write`   | Files written with new content                                                                              |
+| `replace` | `{ file, pattern, replacement }` regex replacements                                                         |
+| `rename`  | Command that renames the app; an argument whose placeholder is empty is dropped with the `--flag` before it |
+| `install` | Install command; defaults to the package manager of the lockfile                                            |
+| `next`    | Next-step commands shown at the end                                                                         |
+| `notes`   | Closing hint                                                                                                |
+
+Placeholders: `{name}`, `{kebabName}`, `{id}`, `{displayName}`, `{team}`. A repository without the file is copied as is, its `package.json` name is set, and its dependencies are installed.
 
 Manually instead:
 
