@@ -1,8 +1,8 @@
 diff --git a/src/buildOptions.ts b/src/buildOptions.ts
-index 48cbc3f816d057d02d5f5dddfac12bb4a4dda3a2..57b4258bed688f57089b18c59b667afc0c36e738 100644
+index 4286ee365888985734bbe732e3df6a04eb4e550f..a36849619102e8338500d2c0a2192d40f7a3fd86 100644
 --- a/src/buildOptions.ts
 +++ b/src/buildOptions.ts
-@@ -3,6 +3,7 @@ import type { BundleOptions } from './bundle'
+@@ -3,6 +3,7 @@ import type { BundleMode, BundleOptions } from './bundle'
  import { inlinePlatform } from './inlinePlatform'
  import { nativeAssets } from './nativeAssets'
  import { optimizeNitroReexports } from './optimizeNitroReexports'
@@ -10,14 +10,15 @@ index 48cbc3f816d057d02d5f5dddfac12bb4a4dda3a2..57b4258bed688f57089b18c59b667afc
  import { appPlugins } from './plugins'
  import { reactCompiler } from './reactCompiler'
  import { removeRuntimeImports } from './removeRuntimeImports'
-@@ -23,6 +24,7 @@ export function buildOptions(entry: string, options: BundleOptions): InputOption
+@@ -42,7 +43,7 @@ export function buildOptions(entry: string, options: BundleOptions): InputOption
+       mainFields: ['module', 'main'],
+     },
      transform: {
-       // Selects React's development or production build.
-       define: {
-+        ...publicEnvDefines(entry),
-         __DEV__: mode === 'development' ? 'true' : 'false',
-         'process.env.NODE_ENV': JSON.stringify(mode),
-       },
+-      define: define(mode),
++      define: { ...publicEnvDefines(entry), ...define(mode) },
+       jsx: { runtime: 'automatic', development: development },
+     },
+     onLog(level, log, handler) {
 diff --git a/src/bundle.ts b/src/bundle.ts
 index 04a59710fd0aeeadb313897a1f54610ab28414d8..a025f037e16ab140e8ff7e46ea044a71805e2fa8 100644
 --- a/src/bundle.ts
@@ -253,26 +254,26 @@ index 0000000000000000000000000000000000000000..ca3086539251db972e599378003843a9
 +  await writeFile(join(directory, 'main.js.map'), JSON.stringify(composed))
 +}
 diff --git a/src/dev.ts b/src/dev.ts
-index e64660afcff6bd71a5b6608aa767fa07b3b7ca8b..5d69d1e53550da9004dc16af1d0b6d4dd7074a21 100644
+index d06942cd55affc3c4050870fb138fee4557a2bed..ce28de4e8b156f88d9f8cfc5ffefec581a43e570 100644
 --- a/src/dev.ts
 +++ b/src/dev.ts
-@@ -15,6 +15,7 @@ import { refreshPlugin } from './refreshPlugin'
- import { basename, dirname, resolve } from 'node:path'
+@@ -16,6 +16,7 @@ import { refreshPlugin } from './refreshPlugin'
+ import { basename, resolve } from 'node:path'
  import { parseArgs } from 'node:util'
  import { SourceMaps } from './sourceMaps'
 +import { publicEnvDefines } from './publicEnv'
  
  type BundleState = { code: string | Promise<BuildError>; clients: Map<string, ServerWebSocket<Client>> }
  type PlatformBundle = BundleState & { engine: Promise<DevEngine> }
-@@ -85,7 +86,7 @@ const startEngine = async (platform: BundlePlatform, bundle: BundleState) => {
-       // Rolldown would otherwise turn it into a missing global at runtime.
+@@ -93,7 +94,7 @@ const startEngine = async (platform: BundlePlatform, bundle: BundleState) => {
        handler(log.code === 'UNRESOLVED_IMPORT' ? 'error' : level, log)
      },
--    transform: { define: { __DEV__: 'true', 'process.env.NODE_ENV': '"development"' } },
-+    transform: { define: { ...publicEnvDefines(entry), __DEV__: 'true', 'process.env.NODE_ENV': '"development"' } },
+     transform: {
+-      define: devServerDefine,
++      define: { ...publicEnvDefines(entry), ...devServerDefine },
+       jsx: { runtime: 'automatic', development: true },
+     },
      preserveEntrySignatures: false,
-     experimental: {
-       devMode: {
 diff --git a/src/publicEnv.ts b/src/publicEnv.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..faf12dd223f048eb32b1aebe9bbce3c9fe270135
@@ -325,112 +326,79 @@ index 0000000000000000000000000000000000000000..faf12dd223f048eb32b1aebe9bbce3c9
 +  return defines
 +}
 diff --git a/src/release.ts b/src/release.ts
-index c75629e5fc92e81d494a7c0752ff613008993fd0..fe491282ba6a643ac6e2a81b1ff8e06d0a41dda3 100644
+index 0910943c3a612ef99727a6c6596bacfa91caced8..1e64e80ae316c0ded82e0b372d73826e51c89791 100644
 --- a/src/release.ts
 +++ b/src/release.ts
-@@ -3,8 +3,10 @@ import { appendFile, copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile }
- import { basename, dirname, join } from 'node:path'
+@@ -4,8 +4,10 @@ import { basename, dirname, join, resolve } from 'node:path'
  import { spawn } from 'bun'
+ import { SourceMapConsumer, SourceMapGenerator } from 'source-map-js'
  import { bundle, type BundleOptions } from './bundle'
-+import { writeReleaseSourceMap, type SourceMapSection } from './composeSourceMaps'
++import { writeReleaseSourceMap } from './composeSourceMaps'
  import type { BundlePlatform } from './inlinePlatform'
  import type { AppPlugins } from './plugins'
 +import { findProjectRoot } from './publicEnv'
  import { splitStaticFramework } from './staticFramework'
  
  /** Static Hermes and Hermes bytecode flags of a Release build. */
-@@ -41,13 +43,17 @@ async function buildRelease(entry: string, file: string, options: BundleOptions,
-     const source = join(directory, 'main.js')
-     const bytecode = join(directory, 'main.hbc')
+@@ -47,9 +49,11 @@ async function buildRelease(entry: string, file: string, options: BundleOptions,
      const unit = join(directory, 'framework.c')
-+    let sourceMaps: SourceMapSection[]
+     let appMaps: Awaited<ReturnType<typeof splitStaticFramework>>['appMaps'] = []
      if (frameworkSource === undefined) {
 -      await bundle(entry, source, options)
 +      const result = await bundle(entry, source, { ...options, sourcemap: true })
 +      const map = result.output[0].map
-+      sourceMaps = map === null ? [] : [{ line: 0, map }]
++      if (map !== null) appMaps = [{ line: 0, map }]
      } else {
-       const split = await splitStaticFramework(entry, options)
+-      const split = await splitStaticFramework(entry, options, sourceMapOutput !== undefined)
++      const split = await splitStaticFramework(entry, options)
+       appMaps = split.appMaps
        const framework = join(directory, 'framework.js')
        await writeFile(framework, split.framework)
-       await writeFile(source, split.app)
-+      sourceMaps = split.appSourceMaps
-       await compile(shermesPath, ['-w', '-emit-c', '-exported-unit=nitro_framework', '-o', 'framework.c', 'framework.js'], directory)
-       if (options.platform === 'ios') {
-         await appendFile(unit, `
-@@ -60,7 +66,12 @@ __attribute__((constructor)) static void registerNitroUIFramework(void) {
+@@ -66,9 +70,13 @@ __attribute__((constructor)) static void registerNitroUIFramework(void) {
        }
      }
  
--    await compile(hermescPath, ['-emit-binary', '-out', 'main.hbc', 'main.js'], directory)
+-    const mapFlags = sourceMapOutput === undefined ? [] : ['-output-source-map']
+-    await compile(hermescPath, ['-emit-binary', ...mapFlags, '-out', 'main.hbc', 'main.js'], directory)
 +    await compile(hermescPath, ['-emit-binary', '-output-source-map', '-out', 'main.hbc', 'main.js'], directory)
+     if (sourceMapOutput !== undefined) await writeSourceMap(join(directory, 'main.hbc.map'), appMaps, sourceMapOutput, basename(file))
 +    const root = findProjectRoot(entry)
 +    if (root !== undefined) {
 +      const [code, hermesMap] = await Promise.all([readFile(source, 'utf8'), readFile(`${bytecode}.map`, 'utf8')])
-+      await writeReleaseSourceMap(root, options.platform ?? 'default', code, hermesMap, sourceMaps)
++      await writeReleaseSourceMap(root, options.platform ?? 'default', code, hermesMap, appMaps)
 +    }
      if (frameworkSource !== undefined) await publishFrameworkSource(unit, frameworkSource)
      await rename(bytecode, file)
    } finally {
 diff --git a/src/staticFramework.ts b/src/staticFramework.ts
-index b668b557a3d7c0e60a11b4eca2d589cb653caf6f..3951929f7cf5974d32db4ff8dcd6679eb72aa9d9 100644
+index 7151d923dee5b16e13e3b8ec6dca37d1820a4da9..2013d58a3151e0f11d2a541dc18be75822ce5b7d 100644
 --- a/src/staticFramework.ts
 +++ b/src/staticFramework.ts
 @@ -4,6 +4,7 @@ import { URL } from 'node:url'
- import { build, type OutputChunk, type Plugin } from 'rolldown'
+ import { build, type OutputChunk, type Plugin, type SourceMap } from 'rolldown'
  import { buildOptions } from './buildOptions'
  import type { BundleOptions } from './bundle'
-+import { absoluteSourcePath, type SourceMapSection } from './composeSourceMaps'
++import { absoluteSourcePath } from './composeSourceMaps'
  
  const frameworkPackages = /^(?:react|nitro-ui-(?:core|navigation|renderer|runtime))(?:\/|$)/
  
-@@ -60,6 +61,8 @@ export async function splitStaticFramework(entry: string, options: BundleOptions
+@@ -64,7 +65,8 @@ function chunkFactories(chunks: OutputChunk[], prefix = '') {
+   return { code: code, maps: maps }
+ }
+ 
+-export async function splitStaticFramework(entry: string, options: BundleOptions, sourceMaps = false) {
++/** Source maps are always generated: the release build writes them to `.nitro/sourcemaps/` for crash reporting. */
++export async function splitStaticFramework(entry: string, options: BundleOptions) {
+   const roots = new Set<string>()
+   const input = buildOptions(entry, options)
+   const collectRoots = collectFrameworkRoots(roots)
+@@ -74,7 +76,8 @@ export async function splitStaticFramework(entry: string, options: BundleOptions
      write: false,
      output: {
        format: 'cjs',
+-      sourcemap: sourceMaps ? 'hidden' : false,
 +      sourcemap: 'hidden',
 +      sourcemapPathTransform: absoluteSourcePath,
        entryFileNames: 'app.js',
        chunkFileNames: '[name]-[hash].js',
        strictExecutionOrder: true,
-@@ -81,7 +84,6 @@ export async function splitStaticFramework(entry: string, options: BundleOptions
-   const allChunks = Array.from(chunks.values())
-   const app = allChunks.filter((chunk) => !native.has(chunk))
-   const frameworkFactories = chunkFactories([...native])
--  const appFactories = chunkFactories(app)
-   const loaderURL = new URL('./runtime/staticFramework.js', import.meta.url)
-   const loader = await readFile(loaderURL, 'utf8')
-   const frameworkCode = `${loader}
-@@ -98,12 +100,28 @@ function start(factories, entry) {
-   const hasExports = entryChunk.exports.length > 0
-   const assignExports = hasExports ? 'var NitroExample = ' : ''
-   const returnExports = hasExports ? 'return ' : ''
--  return {
--    framework: `(function () {\n${frameworkCode}\nglobalThis.__nitroUIFramework = { id: ${id}, start: start }\n})()\n`,
--    app: `${assignExports}(function () {
-+  const appPrefix = `${assignExports}(function () {
-   const framework = globalThis.__nitroUIFramework
-   if (framework?.id !== ${id}) throw new Error('Rebuild the app and its bytecode with the same native framework.')
--  ${returnExports}framework.start({${appFactories}}, ${entryId})
-+  ${returnExports}framework.start({`
-+  // Each chunk's code starts a line of its own in the app source, so its source map only shifts down.
-+  const appSourceMaps: SourceMapSection[] = []
-+  let line = lineCount(appPrefix)
-+  for (const [index, chunk] of app.entries()) {
-+    line += lineCount(`${index === 0 ? '' : ',\n'}${JSON.stringify(`./${chunk.fileName}`)}: function(require, module, exports) {\n`)
-+    if (chunk.map !== null) appSourceMaps.push({ line, map: chunk.map })
-+    line += lineCount(`${chunk.code}\n}`)
-+  }
-+  return {
-+    framework: `(function () {\n${frameworkCode}\nglobalThis.__nitroUIFramework = { id: ${id}, start: start }\n})()\n`,
-+    app: `${appPrefix}${chunkFactories(app)}}, ${entryId})
- })()\n`,
-+    appSourceMaps,
-   }
- }
-+
-+function lineCount(text: string): number {
-+  let count = 0
-+  for (let index = text.indexOf('\n'); index !== -1; index = text.indexOf('\n', index + 1)) count++
-+  return count
-+}

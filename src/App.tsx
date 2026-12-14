@@ -1,5 +1,6 @@
 import { useRef, type ComponentRef } from 'react'
-import { Linking, Platform } from 'nitro-ui-core'
+import { Linking } from 'nitro-links'
+import { Platform } from 'nitro-ui-core'
 import { createBottomTabNavigator, NavigationContainer } from 'nitro-ui-navigation'
 import { Image } from 'nitro-ui-renderer'
 import exploreIcon from './assets/icons/explore.svg'
