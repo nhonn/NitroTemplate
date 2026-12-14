@@ -4,6 +4,18 @@ Starter for new [NitroUI](https://nitro-ui.com) apps: iOS and Android projects, 
 
 ## Create an app
 
+Like `react-native init`, the `create-nitro-template` generator (`create/`) clones this template, renames it, starts a fresh git history, installs dependencies and makes the first commit:
+
+```sh
+bun create nitro-template MyApp --id com.acme.myapp --display-name "My App" --team ABCDE12345
+```
+
+Leave out options to be prompted for them. Other options: `--directory`, `--template <git url | path>`, `--branch`, `--github [owner/]repo` (creates a private repo with `gh` and pushes; add `--public` for a public one), `--skip-install`, `--skip-git`. See `--help`.
+
+`bun create nitro-template` needs the package published to npm (`cd create && npm publish`). Until then, run it from a clone of the template: `bun create/index.ts MyApp --id com.acme.myapp`.
+
+Manually instead:
+
 ```sh
 # GitHub template (mark this repo as a template in Settings first)
 gh repo create my-app --private --template <owner>/NitroTemplate --clone
@@ -11,6 +23,7 @@ gh repo create my-app --private --template <owner>/NitroTemplate --clone
 git clone --depth 1 <url> my-app && rm -rf my-app/.git && git -C my-app init
 
 cd my-app
+rm -rf create
 bun run rename --name MyApp --id com.acme.myapp --display-name "My App" --team ABCDE12345
 bun install
 ```
