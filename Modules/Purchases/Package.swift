@@ -44,7 +44,7 @@ let package = Package(
   ],
   dependencies: [
     .package(path: "../nitro-core"),
-    .package(url: "https://github.com/RevenueCat/purchases-ios-spm.git", exact: "5.106.0"),
+    .package(url: "https://github.com/RevenueCat/purchases-ios-spm.git", exact: "5.109.0"),
   ],
   targets: [
     .target(
@@ -67,6 +67,7 @@ let package = Package(
       dependencies: [
         .target(name: "\(name)AppleCxx"),
         .product(name: "RevenueCat", package: "purchases-ios-spm"),
+        .product(name: "RevenueCatUI", package: "purchases-ios-spm"),
       ] + nitroDependencies,
       path: ".",
       exclude: excludes(in: ".", keeping: swiftSources),

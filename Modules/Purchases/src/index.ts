@@ -8,5 +8,7 @@ export type {
   Offerings,
   Package,
   PackageType,
+  PaywallOptions,
+  PaywallResult,
   StoreProduct,
 } from './NativePurchases.nitro'

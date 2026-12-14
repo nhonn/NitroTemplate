@@ -64,6 +64,22 @@ export interface LogInResult {
   created: boolean
 }
 
+/**
+ * How a RevenueCat UI presentation ended.
+ * - `notPresented`: `presentPaywallIfNeeded` skipped the paywall because the entitlement is already active.
+ * - `cancelled`: the user closed the paywall without purchasing or restoring.
+ * - `error`: the last purchase or restore attempt in the paywall failed.
+ * - `purchased` / `restored`: the last action in the paywall was a successful purchase or restore.
+ */
+export type PaywallResult = 'notPresented' | 'cancelled' | 'error' | 'purchased' | 'restored'
+
+export interface PaywallOptions {
+  /** The offering whose paywall is shown. Defaults to the current offering. */
+  offeringIdentifier?: string
+  /** Whether the paywall shows a close button. Defaults to `true`. */
+  displayCloseButton?: boolean
+}
+
 @iOS({ language: 'swift', implementation: { className: 'HybridNativePurchases' } })
 @Android({ language: 'kotlin', implementation: { className: 'HybridNativePurchases' } })
 export declare class NativePurchases extends HybridObject {
@@ -78,5 +94,11 @@ export declare class NativePurchases extends HybridObject {
   static restorePurchases(): Promise<CustomerInfo>
   static logIn(appUserId: string): Promise<LogInResult>
   static logOut(): Promise<CustomerInfo>
+  /** Presents a RevenueCat paywall modally and resolves when it is dismissed. */
+  static presentPaywall(options?: PaywallOptions): Promise<PaywallResult>
+  /** Presents the paywall only when `requiredEntitlementIdentifier` is not active; otherwise resolves `notPresented`. */
+  static presentPaywallIfNeeded(requiredEntitlementIdentifier: string, options?: PaywallOptions): Promise<PaywallResult>
+  /** Presents RevenueCat's Customer Center modally and resolves when it is dismissed. Requires iOS 15. */
+  static presentCustomerCenter(): Promise<void>
   static setCustomerInfoListener(listener: ((customerInfo: CustomerInfo) => void) | undefined): void
 }

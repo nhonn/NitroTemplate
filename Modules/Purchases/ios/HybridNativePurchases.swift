@@ -1,6 +1,8 @@
 internal import Foundation
 internal import NitroModules
 internal import RevenueCat
+internal import RevenueCatUI
+internal import UIKit
 
 // This module's generated structs share names with RevenueCat's types, so RevenueCat's are always qualified.
 final class HybridNativePurchases: HybridNativePurchasesSpec {
@@ -105,12 +107,93 @@ final class HybridNativePurchases: HybridNativePurchasesSpec {
     return promise
   }
 
+  static func presentPaywall(options: PaywallOptions?) throws -> any Promise<PaywallResult> {
+    let purchases = try shared()
+    let promise: any Promise<PaywallResult> = .pending()
+    showPaywall(purchases, options: options, promise: promise)
+    return promise
+  }
+
+  static func presentPaywallIfNeeded(requiredEntitlementIdentifier: String, options: PaywallOptions?) throws
+    -> any Promise<PaywallResult>
+  {
+    let purchases = try shared()
+    let promise: any Promise<PaywallResult> = .pending()
+    purchases.getCustomerInfo { info, error in
+      guard let info else {
+        promise.reject(error: error ?? RuntimeError("RevenueCat returned no customer info."))
+        return
+      }
+      if info.entitlements.active[requiredEntitlementIdentifier] != nil {
+        promise.resolve(result: .notpresented)
+      } else {
+        showPaywall(purchases, options: options, promise: promise)
+      }
+    }
+    return promise
+  }
+
+  static func presentCustomerCenter() throws -> any Promise<Void> {
+    _ = try shared()
+    guard #available(iOS 15.0, *) else {
+      throw RuntimeError("The Customer Center requires iOS 15 or later.")
+    }
+    let promise: any Promise<Void> = .pending()
+    DispatchQueue.main.async {
+      guard let presenter = topViewController() else {
+        promise.reject(error: RuntimeError("No view controller is available to present the Customer Center."))
+        return
+      }
+      let delegate = CustomerCenterPresentation(promise: promise)
+      let controller = CustomerCenterViewController(delegate: delegate)
+      Presentations.retain(delegate, for: controller)
+      presenter.present(controller, animated: true)
+    }
+    return promise
+  }
+
   static func setCustomerInfoListener(listener: (any Callback<CustomerInfo, Void>)?) throws {
     self.listener = listener
   }
 
   fileprivate static func notify(_ info: RevenueCat.CustomerInfo) {
     listener?.callAndForget(CustomerInfo(info))
+  }
+
+  private static func showPaywall(
+    _ purchases: RevenueCat.Purchases, options: PaywallOptions?, promise: any Promise<PaywallResult>
+  ) {
+    let present = { (offering: RevenueCat.Offering?) in
+      DispatchQueue.main.async {
+        guard let presenter = topViewController() else {
+          promise.reject(error: RuntimeError("No view controller is available to present the paywall."))
+          return
+        }
+        let delegate = PaywallPresentation(promise: promise)
+        // Naming `fonts` selects a single, non-deprecated initializer among RevenueCatUI's overloads.
+        let controller = PaywallViewController(
+          offering: offering,
+          fonts: DefaultPaywallFontProvider(),
+          displayCloseButton: options?.displayCloseButton ?? true
+        )
+        controller.delegate = delegate
+        Presentations.retain(delegate, for: controller)
+        presenter.present(controller, animated: true)
+      }
+    }
+    guard let offeringIdentifier = options?.offeringIdentifier else {
+      present(nil)
+      return
+    }
+    purchases.getOfferings { offerings, error in
+      if let error {
+        promise.reject(error: error)
+      } else if let offering = offerings?.offering(identifier: offeringIdentifier) {
+        present(offering)
+      } else {
+        promise.reject(error: RuntimeError("No offering \(offeringIdentifier)."))
+      }
+    }
   }
 
   private static func shared() throws -> RevenueCat.Purchases {
@@ -133,6 +216,86 @@ private final class CustomerInfoDelegate: NSObject, PurchasesDelegate {
   func purchases(_ purchases: RevenueCat.Purchases, receivedUpdated customerInfo: RevenueCat.CustomerInfo) {
     HybridNativePurchases.notify(customerInfo)
   }
+}
+
+/// Keeps each presentation's delegate alive (RevenueCatUI holds delegates weakly) until its controller is dismissed.
+private enum Presentations {
+  private static var delegates: [ObjectIdentifier: AnyObject] = [:]
+
+  static func retain(_ delegate: AnyObject, for controller: UIViewController) {
+    delegates[ObjectIdentifier(controller)] = delegate
+  }
+
+  static func release(_ controller: UIViewController) {
+    delegates[ObjectIdentifier(controller)] = nil
+  }
+}
+
+private final class PaywallPresentation: NSObject, PaywallViewControllerDelegate {
+  private let promise: any Promise<PaywallResult>
+  /// The outcome of the user's last purchase or restore attempt; closing without one is a cancellation.
+  private var result: PaywallResult = .cancelled
+
+  init(promise: any Promise<PaywallResult>) {
+    self.promise = promise
+  }
+
+  func paywallViewController(
+    _ controller: PaywallViewController, didFinishPurchasingWith customerInfo: RevenueCat.CustomerInfo
+  ) {
+    result = .purchased
+  }
+
+  func paywallViewController(_ controller: PaywallViewController, didFailPurchasingWith error: NSError) {
+    result = .error
+  }
+
+  func paywallViewController(
+    _ controller: PaywallViewController, didFinishRestoringWith customerInfo: RevenueCat.CustomerInfo
+  ) {
+    result = .restored
+  }
+
+  func paywallViewController(_ controller: PaywallViewController, didFailRestoringWith error: NSError) {
+    result = .error
+  }
+
+  func paywallViewControllerWasDismissed(_ controller: PaywallViewController) {
+    promise.resolve(result: result)
+    Presentations.release(controller)
+  }
+}
+
+@available(iOS 15.0, *)
+private final class CustomerCenterPresentation: NSObject, CustomerCenterViewControllerDelegate {
+  private let promise: any Promise<Void>
+
+  init(promise: any Promise<Void>) {
+    self.promise = promise
+  }
+
+  // RevenueCatUI calls this from its close button, leaving the dismissal to the delegate, and again after any dismissal.
+  func customerCenterViewControllerWasDismissed(_ controller: CustomerCenterViewController) {
+    if !controller.isBeingDismissed, controller.presentingViewController != nil {
+      controller.dismiss(animated: true)
+      return
+    }
+    promise.resolve()
+    Presentations.release(controller)
+  }
+}
+
+/// The view controller at the top of the key window's presentation stack.
+private func topViewController() -> UIViewController? {
+  let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+  let window =
+    scenes.first { $0.activationState == .foregroundActive }?.keyWindow
+    ?? scenes.lazy.compactMap(\.keyWindow).first
+  var controller = window?.rootViewController
+  while let presented = controller?.presentedViewController, !presented.isBeingDismissed {
+    controller = presented
+  }
+  return controller
 }
 
 private func milliseconds(_ date: Date?) -> Double? {

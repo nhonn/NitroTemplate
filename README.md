@@ -47,7 +47,7 @@ Before shipping Android, replace the debug keystore used for `release` in `andro
 
 ## In-app purchases
 
-[RevenueCat](https://www.revenuecat.com) is wired in through the local module `Modules/Purchases` (`import { Purchases } from 'app-purchases'`), backed by `purchases-ios` (SwiftPM, `Modules/Purchases/Package.swift`) and `purchases-android` (`Modules/Purchases/android/build.gradle`).
+[RevenueCat](https://www.revenuecat.com) is wired in through the local module `Modules/Purchases` (`import { Purchases } from 'app-purchases'`), backed by `purchases-ios` 5.109.0 with RevenueCatUI (SwiftPM, `Modules/Purchases/Package.swift`) and `purchases-android` / `purchases-ui` 11.9.0 (`Modules/Purchases/android/build.gradle`).
 
 1. Create a RevenueCat project with an App Store and a Play Store app, products, an entitlement and a current offering.
 2. Put the public SDK keys (`appl_…`, `goog_…`) in `revenueCatApiKeys` (`src/config.ts`). Set the entitlement identifier in `proEntitlement` (`src/purchases.ts`). Purchases stay disabled while a key is missing.
@@ -58,9 +58,15 @@ const { current } = await Purchases.getOfferings()
 const customerInfo = await Purchases.purchasePackage(current!.packages[0]) // undefined when cancelled
 const isPro = customerInfo != null && hasActiveEntitlement(customerInfo, 'pro')
 const remove = Purchases.addCustomerInfoListener((info) => {})
+
+// RevenueCat paywalls (RevenueCatUI), designed in the RevenueCat dashboard
+const result = await Purchases.presentPaywall() // 'purchased' | 'restored' | 'cancelled' | 'error'
+await Purchases.presentPaywall({ offeringIdentifier: 'sale', displayCloseButton: false })
+await Purchases.presentPaywallIfNeeded('pro') // 'notPresented' when the entitlement is already active
+await Purchases.presentCustomerCenter() // manage, restore, refund and cancel (iOS 15+)
 ```
 
-`src/ProScreen.tsx` shows the current offering, purchase and restore. Also available: `getCustomerInfo`, `restorePurchases`, `logIn`, `logOut`, `getAppUserId`, `setLogLevel`.
+`src/ProScreen.tsx` shows the current offering, purchase, restore, the paywall and the Customer Center. Also available: `getCustomerInfo`, `restorePurchases`, `logIn`, `logOut`, `getAppUserId`, `setLogLevel`.
 
 ## Error reporting
 

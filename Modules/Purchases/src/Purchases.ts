@@ -1,4 +1,11 @@
-import { NativePurchases, type CustomerInfo, type LogLevel, type Package } from './NativePurchases.nitro'
+import {
+  NativePurchases,
+  type CustomerInfo,
+  type LogLevel,
+  type Package,
+  type PaywallOptions,
+  type PaywallResult,
+} from './NativePurchases.nitro'
 
 type CustomerInfoListener = (customerInfo: CustomerInfo) => void
 
@@ -41,6 +48,21 @@ export const Purchases = {
   },
   logOut(): Promise<CustomerInfo> {
     return NativePurchases.logOut()
+  },
+  /**
+   * Presents the RevenueCat paywall configured for an offering (the current one by default) and resolves how it
+   * ended once it is dismissed. Purchases made in the paywall also reach `addCustomerInfoListener`.
+   */
+  presentPaywall(options?: PaywallOptions): Promise<PaywallResult> {
+    return NativePurchases.presentPaywall(options)
+  },
+  /** Like `presentPaywall`, but resolves `notPresented` without showing anything when the entitlement is active. */
+  presentPaywallIfNeeded(requiredEntitlementIdentifier: string, options?: PaywallOptions): Promise<PaywallResult> {
+    return NativePurchases.presentPaywallIfNeeded(requiredEntitlementIdentifier, options)
+  },
+  /** Presents RevenueCat's Customer Center (manage, restore, refund, cancel) and resolves once it is dismissed. */
+  presentCustomerCenter(): Promise<void> {
+    return NativePurchases.presentCustomerCenter()
   },
   /** Calls `listener` whenever RevenueCat receives new customer info. Returns a function that removes it. */
   addCustomerInfoListener(listener: CustomerInfoListener): () => void {
