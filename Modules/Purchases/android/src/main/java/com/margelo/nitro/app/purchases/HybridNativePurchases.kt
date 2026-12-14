@@ -14,7 +14,13 @@ import com.revenuecat.purchases.awaitOfferings
 import com.revenuecat.purchases.awaitPurchase
 import com.revenuecat.purchases.awaitRestore
 import com.revenuecat.purchases.interfaces.UpdatedCustomerInfoListener
+import com.revenuecat.purchases.ui.revenuecatui.activity.PaywallActivityLaunchOptions
 import java.util.Date
+import kotlin.coroutines.resume
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.suspendCancellableCoroutine
 import com.revenuecat.purchases.CustomerInfo as RCCustomerInfo
 import com.revenuecat.purchases.EntitlementInfo as RCEntitlementInfo
 import com.revenuecat.purchases.LogLevel as RCLogLevel
@@ -24,11 +30,14 @@ import com.revenuecat.purchases.Package as RCPackage
 import com.revenuecat.purchases.PackageType as RCPackageType
 import com.revenuecat.purchases.Purchases as RCPurchases
 import com.revenuecat.purchases.models.StoreProduct as RCStoreProduct
+import com.revenuecat.purchases.ui.revenuecatui.activity.PaywallResult as RCPaywallResult
 
 // This module's generated structs share names with RevenueCat's types, so RevenueCat's are imported with an RC prefix.
 class HybridNativePurchases : HybridNativePurchasesSpec() {
   companion object : HybridNativePurchasesSpec.Companion {
     private var listener: Callback<(customerInfo: CustomerInfo) -> Unit>? = null
+    // RevenueCatUI launches activities, which must happen on the main thread.
+    private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     override val isConfigured: Boolean
       get() = RCPurchases.isConfigured
@@ -103,6 +112,51 @@ class HybridNativePurchases : HybridNativePurchasesSpec() {
       return Promise.async { purchases.awaitLogOut().toNitro() }
     }
 
+    override fun presentPaywall(options: PaywallOptions?): Promise<PaywallResult> {
+      val purchases = shared()
+      return Promise.async(mainScope) { showPaywall(purchases, options) }
+    }
+
+    override fun presentPaywallIfNeeded(
+      requiredEntitlementIdentifier: String,
+      options: PaywallOptions?,
+    ): Promise<PaywallResult> {
+      val purchases = shared()
+      return Promise.async(mainScope) {
+        val info = purchases.awaitCustomerInfo()
+        if (info.entitlements.active.containsKey(requiredEntitlementIdentifier)) PaywallResult.NOTPRESENTED
+        else showPaywall(purchases, options)
+      }
+    }
+
+    override fun presentCustomerCenter(): Promise<Unit> {
+      shared()
+      return Promise.async(mainScope) {
+        val fragment = RevenueCatUIFragment.attach(AndroidHost.activity)
+        suspendCancellableCoroutine { continuation ->
+          RevenueCatUIFragment.pendingCustomerCenter.addLast { continuation.resume(Unit) }
+          fragment.customerCenterLauncher.launch(Unit)
+        }
+      }
+    }
+
+    private suspend fun showPaywall(purchases: RCPurchases, options: PaywallOptions?): PaywallResult {
+      val offering =
+        options?.offeringIdentifier?.let { identifier ->
+          purchases.awaitOfferings().all[identifier] ?: throw IllegalArgumentException("No offering $identifier.")
+        }
+      val fragment = RevenueCatUIFragment.attach(AndroidHost.activity)
+      val launchOptions =
+        PaywallActivityLaunchOptions.Builder()
+          .setOffering(offering)
+          .setShouldDisplayDismissButton(options?.displayCloseButton ?: true)
+          .build()
+      return suspendCancellableCoroutine { continuation ->
+        RevenueCatUIFragment.pendingPaywall.addLast { result -> continuation.resume(result.toNitro()) }
+        fragment.paywallLauncher.launchWithOptions(launchOptions)
+      }
+    }
+
     override fun setCustomerInfoListener(listener: Callback<(customerInfo: CustomerInfo) -> Unit>?) {
       this.listener = listener
     }
@@ -113,6 +167,14 @@ class HybridNativePurchases : HybridNativePurchasesSpec() {
     }
   }
 }
+
+private fun RCPaywallResult.toNitro() =
+  when (this) {
+    is RCPaywallResult.Cancelled -> PaywallResult.CANCELLED
+    is RCPaywallResult.Purchased -> PaywallResult.PURCHASED
+    is RCPaywallResult.Restored -> PaywallResult.RESTORED
+    is RCPaywallResult.Error -> PaywallResult.ERROR
+  }
 
 private fun Date?.toMilliseconds(): Double? = this?.time?.toDouble()
 

@@ -67,6 +67,18 @@ export function ProScreen() {
       .then(setCustomerInfo)
       .catch((error) => setMessage(String(error)))
   }
+  const showPaywall = () => {
+    setMessage(undefined)
+    Purchases.presentPaywall()
+      .then((result) => {
+        if (result === 'error') setMessage('The purchase did not go through.')
+      })
+      .catch((error) => setMessage(String(error)))
+  }
+  const manageSubscription = () => {
+    setMessage(undefined)
+    Purchases.presentCustomerCenter().catch((error) => setMessage(String(error)))
+  }
   const isPro = customerInfo != null && hasActiveEntitlement(customerInfo, proEntitlement)
 
   return (
@@ -82,6 +94,11 @@ export function ProScreen() {
             onPress={() => purchase(pkg)}
           />
         ))}
+      {isPro ? (
+        <Button title="Manage subscription" onPress={manageSubscription} />
+      ) : (
+        <Button title="See all plans" onPress={showPaywall} />
+      )}
       <Button title="Restore purchases" onPress={restore} />
       {message != null && (
         <Text color={0xff3b30ff} layout={{ marginTop: 12 }}>
