@@ -1,5 +1,5 @@
 import { useRef, type ComponentRef } from 'react'
-import { Linking, Platform } from 'nitro-ui-core'
+import { Platform } from 'nitro-ui-core'
 import { createBottomTabNavigator, NavigationContainer } from 'nitro-ui-navigation'
 import { Image } from 'nitro-ui-renderer'
 import exploreIcon from './assets/icons/explore.svg'
@@ -8,14 +8,10 @@ import proIcon from './assets/icons/pro.svg'
 import logo from './assets/logo.svg'
 import { ProScreen } from './ProScreen'
 import { trackScreen } from './screenTracking'
-import { Button, Text, ThemeProvider, VStack } from './ui'
+import { Text, ThemeProvider, VStack } from './ui'
 
 const Tab = createBottomTabNavigator()
 const logoLayout = { width: 176, height: 80 }
-
-function openDocs() {
-  Linking.openURL('https://nitro-ui.com').catch(console.error)
-}
 
 function HomeScreen() {
   return (
@@ -31,7 +27,7 @@ function ExploreScreen() {
   return (
     <VStack flex={1} justify="center" align="center" gap="lg" padding="lg" background="background">
       <Text tone="secondary">Add screens in src/App.tsx.</Text>
-      <Button variant="glass" size="lg" label="Read the docs" onPress={openDocs} />
+      <Text tone="secondary">Docs: nitro-ui.com</Text>
     </VStack>
   )
 }

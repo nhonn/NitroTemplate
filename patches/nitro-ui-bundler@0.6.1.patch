@@ -1,0 +1,137 @@
+diff --git a/src/buildOptions.ts b/src/buildOptions.ts
+index 4286ee365888985734bbe732e3df6a04eb4e550f..a36849619102e8338500d2c0a2192d40f7a3fd86 100644
+--- a/src/buildOptions.ts
++++ b/src/buildOptions.ts
+@@ -3,6 +3,7 @@ import type { BundleMode, BundleOptions } from './bundle'
+ import { inlinePlatform } from './inlinePlatform'
+ import { nativeAssets } from './nativeAssets'
+ import { optimizeNitroReexports } from './optimizeNitroReexports'
++import { publicEnvDefines } from './publicEnv'
+ import { appPlugins } from './plugins'
+ import { reactCompiler } from './reactCompiler'
+ import { removeRuntimeImports } from './removeRuntimeImports'
+@@ -42,7 +43,7 @@ export function buildOptions(entry: string, options: BundleOptions): InputOption
+       mainFields: ['module', 'main'],
+     },
+     transform: {
+-      define: define(mode),
++      define: { ...publicEnvDefines(entry), ...define(mode) },
+       jsx: { runtime: 'automatic', development: development },
+     },
+     onLog(level, log, handler) {
+diff --git a/src/dev.ts b/src/dev.ts
+index d06942cd55affc3c4050870fb138fee4557a2bed..ce28de4e8b156f88d9f8cfc5ffefec581a43e570 100644
+--- a/src/dev.ts
++++ b/src/dev.ts
+@@ -16,6 +16,7 @@ import { refreshPlugin } from './refreshPlugin'
+ import { basename, resolve } from 'node:path'
+ import { parseArgs } from 'node:util'
+ import { SourceMaps } from './sourceMaps'
++import { publicEnvDefines } from './publicEnv'
+ 
+ type BundleState = { code: string | Promise<BuildError>; clients: Map<string, ServerWebSocket<Client>> }
+ type PlatformBundle = BundleState & { engine: Promise<DevEngine> }
+@@ -93,7 +94,7 @@ const startEngine = async (platform: BundlePlatform, bundle: BundleState) => {
+       handler(log.code === 'UNRESOLVED_IMPORT' ? 'error' : level, log)
+     },
+     transform: {
+-      define: devServerDefine,
++      define: { ...publicEnvDefines(entry), ...devServerDefine },
+       jsx: { runtime: 'automatic', development: true },
+     },
+     preserveEntrySignatures: false,
+diff --git a/src/publicEnv.ts b/src/publicEnv.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..faf12dd223f048eb32b1aebe9bbce3c9fe270135
+--- /dev/null
++++ b/src/publicEnv.ts
+@@ -0,0 +1,45 @@
++import { existsSync, readFileSync } from 'node:fs'
++import { dirname, join } from 'node:path'
++
++const prefix = 'NITRO_PUBLIC_'
++
++/** The nearest directory above the entry with an app.json. */
++export function findProjectRoot(entry: string): string | undefined {
++  let directory = dirname(entry)
++  while (true) {
++    if (existsSync(join(directory, 'app.json'))) return directory
++    const parent = dirname(directory)
++    if (parent === directory) return undefined
++    directory = parent
++  }
++}
++
++function parseEnvFile(path: string): Record<string, string> {
++  const values: Record<string, string> = {}
++  if (!existsSync(path)) return values
++  for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {
++    const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line)
++    if (match === null) continue
++    const [, key, raw] = match
++    const quoted = /^(['"])(.*)\1$/.exec(raw!)
++    values[key!] = quoted === null ? raw!.replace(/\s+#.*$/, '') : quoted[2]!
++  }
++  return values
++}
++
++/**
++ * `process.env.NITRO_PUBLIC_*` replacements for the app bundle, read from the project's `.env` and `.env.local`.
++ * Variables in the build's environment win, so CI can supply them without a file.
++ * Only the `NITRO_PUBLIC_` prefix is inlined, because every value ships inside the JavaScript bundle. Hermes has no
++ * `process` global, so any other `process.env` read becomes an empty object and unset variables read as `undefined`.
++ */
++export function publicEnvDefines(entry: string): Record<string, string> {
++  const root = findProjectRoot(entry)
++  const files = root === undefined ? {} : { ...parseEnvFile(join(root, '.env')), ...parseEnvFile(join(root, '.env.local')) }
++  // More specific defines take precedence over this fallback.
++  const defines: Record<string, string> = { 'process.env': '{}' }
++  for (const [key, value] of Object.entries({ ...files, ...process.env })) {
++    if (key.startsWith(prefix) && value !== undefined) defines[`process.env.${key}`] = JSON.stringify(value)
++  }
++  return defines
++}
+diff --git a/src/release.ts b/src/release.ts
+index 0910943c3a612ef99727a6c6596bacfa91caced8..e47ad2cdfb9f0f9667405c0914e73f2ecc99f6cb 100644
+--- a/src/release.ts
++++ b/src/release.ts
+@@ -6,6 +6,7 @@ import { SourceMapConsumer, SourceMapGenerator } from 'source-map-js'
+ import { bundle, type BundleOptions } from './bundle'
+ import type { BundlePlatform } from './inlinePlatform'
+ import type { AppPlugins } from './plugins'
++import { findProjectRoot } from './publicEnv'
+ import { splitStaticFramework } from './staticFramework'
+ 
+ /** Static Hermes and Hermes bytecode flags of a Release build. */
+@@ -68,7 +69,10 @@ __attribute__((constructor)) static void registerNitroUIFramework(void) {
+ 
+     const mapFlags = sourceMapOutput === undefined ? [] : ['-output-source-map']
+     await compile(hermescPath, ['-emit-binary', ...mapFlags, '-out', 'main.hbc', 'main.js'], directory)
+-    if (sourceMapOutput !== undefined) await writeSourceMap(join(directory, 'main.hbc.map'), appMaps, sourceMapOutput, basename(file))
++    if (sourceMapOutput !== undefined) {
++      await writeSourceMap(join(directory, 'main.hbc.map'), appMaps, sourceMapOutput, basename(file))
++      await copyForCrashReporting(entry, options.platform ?? 'default', source, sourceMapOutput)
++    }
+     if (frameworkSource !== undefined) await publishFrameworkSource(unit, frameworkSource)
+     await rename(bytecode, file)
+   } finally {
+@@ -76,6 +80,19 @@ __attribute__((constructor)) static void registerNitroUIFramework(void) {
+   }
+ }
+ 
++/**
++ * Copies the app's JavaScript and the Release source map to `.nitro/sourcemaps/<platform>/` as main.js and main.js.map,
++ * a stable path for crash reporting uploads (scripts/bugsnag-upload.ts). They never ship inside the app.
++ */
++async function copyForCrashReporting(entry: string, platform: string, source: string, sourceMap: string) {
++  const root = findProjectRoot(entry)
++  if (root === undefined) return
++  const directory = join(root, '.nitro', 'sourcemaps', platform)
++  await mkdir(directory, { recursive: true })
++  await copyFile(source, join(directory, 'main.js'))
++  await copyFile(sourceMap, join(directory, 'main.js.map'))
++}
++
+ // The Xcode script runs on every build. Preserve the C file's timestamp when
+ // only application code changed, so Clang can reuse the compiled framework.
+ async function publishFrameworkSource(unit: string, destination: string) {

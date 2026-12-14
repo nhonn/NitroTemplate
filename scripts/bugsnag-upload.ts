@@ -4,7 +4,7 @@
 //   bun run bugsnag:upload android [--dry-run]
 //
 // Run it after building the Release app you ship. It uploads:
-// - the JavaScript source map, which the bundler writes to .nitro/sourcemaps/<platform>/ on every Release build;
+// - the JavaScript source map, which the patched bundler copies to .nitro/sourcemaps/<platform>/ on every Release build;
 // - iOS: dSYMs from the archive or the given dSYM, else from the latest Release device build in DerivedData;
 // - Android: unstripped native libraries (NDK symbols) of the release variant.
 // The API key is BUGSNAG_API_KEY, else NITRO_PUBLIC_BUGSNAG_API_KEY from the environment, .env or .env.local.
